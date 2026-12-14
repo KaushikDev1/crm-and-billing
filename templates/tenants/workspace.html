@@ -5,6 +5,21 @@
     <p class="text-success fw-bold text-uppercase">Cafe POS</p>
     <h1>{{ membership.tenant.name }}</h1>
     <p>Signed in as <strong>{{ request.user.get_username }}</strong></p>
-    <span class="badge text-bg-success">Active membership</span>
+    <p class="badge text-bg-success">{{ membership.get_role_display }}</p>
+    {% if membership.assignable_roles %}
+      <a class="d-block" href="{% url 'staff' request.tenant.slug %}">Manage staff</a>
+    {% elif membership.role == "cashier" %}
+      <form method="post" action="{% url 'shift' request.tenant.slug on_shift|yesno:'close,open' %}">
+        {% csrf_token %}
+        <button class="btn btn-success btn-lg">{{ on_shift|yesno:"Close shift,Open shift" }}</button>
+      </form>
+      <h2 class="h5 mt-4">My recent shifts</h2>
+      {% for shift in shifts %}
+        <p>{{ shift.opened }} – {{ shift.closed|default:"In progress" }}</p>
+      {% empty %}<p>No shifts yet.</p>{% endfor %}
+    {% endif %}
+    <form method="post" action="{% url 'logout' request.tenant.slug %}" class="mt-4">
+      {% csrf_token %}<button class="btn btn-outline-secondary">Sign out</button>
+    </form>
   </section>
 {% endblock %}

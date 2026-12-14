@@ -3,7 +3,9 @@ from contextlib import ExitStack
 from django.http import Http404
 
 from .context import tenant_scope
-from .models import Tenant
+from django.utils.crypto import constant_time_compare
+
+from .models import Membership, Tenant
 
 
 class TenantMiddleware:
@@ -20,14 +22,23 @@ class TenantMiddleware:
         slug = view_kwargs.pop("tenant_slug", None)
         if slug is None:
             return
-        if not request.user.is_authenticated:
+        pin_id = request.session.get("pin_member")
+        if not request.user.is_authenticated and not pin_id:
             raise Http404
         try:
-            tenant = Tenant.objects.get(
-                slug=slug, is_active=True,
-                membership__user=request.user, membership__is_active=True,
+            tenant = Tenant.objects.get(slug=slug, is_active=True)
+            request._tenant_stack.enter_context(tenant_scope(tenant))
+            members = Membership.objects.select_related("user").filter(
+                is_active=True, user__is_active=True
             )
-        except Tenant.DoesNotExist:
+            if pin_id:
+                member = members.get(pk=pin_id)
+                if not constant_time_compare(member.pin_stamp(), request.session["pin_stamp"]):
+                    raise Http404
+                request.user = member.user
+            else:
+                member = members.get(user=request.user)
+        except (Tenant.DoesNotExist, Membership.DoesNotExist):
             raise Http404 from None
         request.tenant = tenant
-        request._tenant_stack.enter_context(tenant_scope(tenant))
+        request.member = member

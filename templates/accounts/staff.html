@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+<h1 class="my-4">Staff</h1>
+<div class="row g-4">
+  <section class="col-lg-7">
+    {% for person in members %}
+      <div class="card p-3 mb-2">
+        <strong>{{ person.user.username }} · {{ person.get_role_display }}</strong>
+        {{ person.is_active|yesno:"Active,Disabled" }}
+        {% if request.member.role == "owner" %}
+          <form method="post" action="{% url 'change_staff' request.tenant.slug person.pk %}" class="mt-2">
+            {% csrf_token %}
+            <button class="btn btn-outline-secondary" name="action" value="{{ person.is_active|yesno:'disable,enable' }}">{{ person.is_active|yesno:"Disable,Enable" }}</button>
+            {% if person.role == "manager" %}
+              <button class="btn btn-outline-success" name="action" value="cashier">Make cashier</button>
+            {% else %}
+              <button class="btn btn-outline-success" name="action" value="manager">Make manager</button>
+            {% endif %}
+          </form>
+        {% endif %}
+      </div>
+    {% empty %}<p>No staff to display.</p>{% endfor %}
+  </section>
+  <form class="col-lg-5 bg-white rounded-4 p-4" method="post">
+    <h2 class="h4">Add staff</h2>
+    {% csrf_token %}{% include "accounts/fields.html" %}
+    <button class="btn btn-success">Create account</button>
+  </form>
+</div>
+{% endblock %}

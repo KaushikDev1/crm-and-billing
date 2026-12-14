@@ -2,10 +2,20 @@ from django.contrib import admin
 from django.urls import path
 from django.views.generic import TemplateView
 
+from django.contrib.auth import views as auth
+from apps.accounts import views
 from apps.core.views import health
 from apps.tenants.views import workspace
 
 urlpatterns = [
+    path("login/", views.sign_in, name="login"),
+    path("reset/", auth.PasswordResetView.as_view(template_name="accounts/form.html", email_template_name="accounts/email.txt"), name="password_reset"),
+    path("reset/sent/", auth.PasswordResetDoneView.as_view(template_name="accounts/sent.html"), name="password_reset_done"),
+    path("reset/<uidb64>/<token>/", auth.PasswordResetConfirmView.as_view(template_name="accounts/form.html", success_url="/login/"), name="password_reset_confirm"),
+    path("t/<slug:tenant_slug>/logout/", views.sign_out, name="logout"),
+    path("t/<slug:tenant_slug>/staff/", views.staff, name="staff"),
+    path("t/<slug:tenant_slug>/staff/<int:pk>/", views.change_staff, name="change_staff"),
+    path("t/<slug:tenant_slug>/shift/<str:action>/", views.shift, name="shift"),
     path("t/<slug:tenant_slug>/", workspace, name="workspace"),
     path("", TemplateView.as_view(template_name="home.html"), name="home"),
     path("health/", health, name="health"),
