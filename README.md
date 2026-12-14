@@ -1,7 +1,7 @@
-# Cafe POS • Phase 7
+# Cafe POS • Phase 8
 
 Cafe owners can register and configure their own workspace. Menu management and
-demo accounts are available. POS supports order review. Payments and invoices are planned for Phase 8. Use development data only.
+demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
 
 ## Owner onboarding
 
@@ -288,7 +288,7 @@ workspace choose **Open POS** as owner, manager or cashier. The route is
   in this cafe. Resume reopens a copy and recalculates current prices. Hold
   again to update that draft. A stale revision cannot overwrite newer edits.
   Discard removes a saved draft. Unheld edits are lost on page refresh.
-- **F2** starts a new cart. **F4** reviews the order. Review does not take a
+- **F2** starts a new cart. **F4** opens review and payment. Review does not take a
   payment, issue an invoice or remove a hold. Table assignment here is text
   only. Floor and occupancy management are scheduled for Phase 14.
 - Set POS_DISCOUNT_LIMIT in the environment (default 10, integer 0–100).
@@ -302,3 +302,42 @@ workspace choose **Open POS** as owner, manager or cashier. The route is
 The request handlers live in apps/billing/pos.py, cart validation in
 apps/billing/services/cart.py and the client in templates/billing/pos.*.
 Run the full suite above or `python -m pytest tests/test_pos.py --no-cov`.
+
+## Phase 8 • Checkout and receipts
+
+Reinstall requirements (ReportLab is new) and run `python manage.py migrate`.
+Rebuild the Compose web image if using Docker.
+
+1. In Open POS add items, then press F4 or Pay. Enter approval if prompted.
+   Review uses current prices and provides a signed checkout token valid for
+   ten minutes. Review again if it expires or pricing changes.
+2. Cash defaults to the exact total. For UPI or card, clear cash and enter the
+   amount and transaction ID. For a split, enter each mode once. Only cash
+   can include change. For a ₹189 bill, enter ₹100 received in cash plus
+   ₹100 UPI. The receipt applies ₹89 cash and shows ₹11 change. For a free
+   order leave the cash field at zero.
+3. Confirm payment once. Retry with the same details on a network interruption.
+   The same checkout key and reviewed inputs return the original invoice.
+   Changing payment details after success is rejected. Each transaction ID
+   must be unique within its cafe and payment mode. Never enter card numbers,
+   bank PINs or other payment credentials.
+4. Select 58 mm or 80 mm and Print using the matching printer roll setting
+   with browser headers off. For A4 use Download A4 PDF. The thermal layout
+   uses browser printing. No direct USB or ESC/POS device driver is included.
+
+**Mock payments only.** The Razorpay adapter in apps/billing/services/payments.py
+simulates digital confirmation locally. References beginning with FAIL- simulate
+a decline. No gateway calls, funds transfers or reconciliation occur. Paid
+status represents the local record. Use test data only.
+
+Checkout locks the cafe row on PostgreSQL and assigns CB-YYYY-NNNN numbers
+per cafe and local calendar year. It atomically saves the cashier, open shift
+if present, immutable invoice snapshot, tenders and audit event, and consumes
+the hold. A failed checkout rolls these changes back. The application rejects
+edits and deletes of finalized bills and payments through its public ORM.
+Cashiers can open their own receipts. Owners and managers can access their
+cafe's receipts. A4 output uses the bundled Vera font and INR labels. Verify
+font coverage for non-Latin business and item names before deployment.
+
+Run the full suite on both databases. The parallel checkout test in
+tests/test_checkout.py requires PostgreSQL because SQLite lacks row locks.
