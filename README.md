@@ -1,7 +1,32 @@
-# Cafe POS • Phase 3
+# Cafe POS • Phase 4
 
-Cafe workspaces now require an active membership. Cafe signup,
-billing and demo accounts are future phases. Use development data only.
+Cafe owners can register and configure their own workspace. Billing and demo
+accounts are future phases. Use development data only.
+
+## Owner onboarding
+
+After local setup, open /signup/ or choose Register cafe. Enter a unique
+cafe name containing Latin letters or digits, owner name, email, phone
+and password. Registration creates the cafe, owner and profile in one
+transaction. Save the generated cafe slug displayed on the next screen.
+Use the slug, lowercase email and password at /login/ to return.
+
+- Business details require an address, phone and business name. The optional
+  FSSAI number takes 14 digits. GSTIN validation checks format, state code
+  and checksum locally. It does not verify registration with a government service.
+- An optional PNG or JPEG up to 2 MB and four megapixels is resized to fit
+  512 × 512 and stored as a PNG in the database. Only active members of that
+  cafe can fetch /t/<slug>/logo/.
+- Choose GST on or off, a default slab (0, 5, 12 or 18 percent), inclusive
+  or exclusive pricing, service charge (0–100 percent), receipt type
+  (58 mm, 80 mm or A4) and footer. Enable GST only after saving a GSTIN.
+  Sample menu selection records a preference for Phase 5. No items are loaded yet.
+- Reopen Finish setup or Cafe settings from the workspace to resume or edit.
+  Only owners may change settings. Saved preferences will be used by future
+  menu, tax and invoice modules.
+
+See apps/tenants/forms.py and onboarding.py for validation and request handling.
+Run the full suite below including tests/test_onboarding.py.
 
 ## Local setup (Python 3.12, SQLite)
 
@@ -82,8 +107,8 @@ database creation permission. Coverage below 80% fails the suite.
 ## Cafe workspaces
 
 Apply migrations with `python manage.py migrate`. For Compose, rebuild and
-start the web service as above. To try a workspace with an owner account before signup is
-available, create a local superuser, then run `python manage.py shell` (or
+start the web service as above. For optional manual provisioning instead of signup,
+create a local superuser, then run `python manage.py shell` (or
 `docker compose exec web python manage.py shell` in Compose) and enter:
 
 ```python
@@ -121,9 +146,9 @@ separated by single hyphens.
 
 ## Staff access and shifts
 
-Run migrations first. Existing memberships default to cashier. Run the local
-provisioning example above with a trusted administrator to assign the first
-owner. The example explicitly promotes that account in coffee-house.
+Run migrations first. Existing memberships default to cashier. New registrations
+receive owner access automatically. The optional manual example promotes
+a trusted administrator in coffee-house.
 
 1. Visit /login/ and enter the cafe slug, username and password.
 2. Owners can create managers and cashiers, change those roles and disable
