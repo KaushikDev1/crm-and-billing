@@ -2,7 +2,8 @@ from django.core.exceptions import PermissionDenied
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
-from apps.tenants.models import TenantRecord
+from apps.tenants.models import TenantQuerySet, TenantRecord
+from apps.tenants.context import tenant_id
 
 
 class Category(TenantRecord):
@@ -33,7 +34,28 @@ class PricedRecord(TenantRecord):
         return super().save(**kwargs)
 
 
+class MenuQuerySet(TenantQuerySet):
+    def delete(self):
+        count = self.update(archived=True, available=False)
+        return count, {self.model._meta.label: count}
+
+    def update(self, **kwargs):
+        if {"category", "category_id"} & kwargs.keys():
+            raise PermissionDenied("Change categories through validated item edits")
+        return super().update(**kwargs)
+
+
+class MenuManager(models.Manager.from_queryset(MenuQuerySet)):
+    def get_queryset(self):
+        from apps.tenants.models import ScopedTenantId
+
+        current = tenant_id()
+        qs = super().get_queryset()
+        return qs.none() if current is None else qs.filter(tenant_id=ScopedTenantId(current))
+
+
 class MenuItem(PricedRecord):
+    objects = MenuManager()
     category = models.ForeignKey(Category, on_delete=models.PROTECT)
     code = models.CharField(max_length=20, validators=[RegexValidator(r"^[A-Z0-9_-]+\Z")])
     gst_rate = models.PositiveSmallIntegerField(choices=[(n, f"{n}%") for n in (0, 5, 12, 18)])

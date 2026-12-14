@@ -36,7 +36,7 @@
       <span class="tag">{{ item.get_diet_display }}</span>
     </div>
     <div class="rowline my-3">
-      {% if item.image_png %}<img loading="lazy" width="68" height="68" src="{% url 'photo' slug item.pk %}" alt="">{% endif %}
+      {% if item.photo_size %}<img loading="lazy" width="68" height="68" src="{% url 'photo' slug item.pk %}" alt="">{% endif %}
       <h2><a href="{% url 'item' slug item.pk %}">{{ item.name }}</a></h2>
       <strong>₹{{ item.price }}</strong>
     </div>

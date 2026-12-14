@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.db.models.functions import Length
 from django.db.models.deletion import ProtectedError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -34,7 +35,8 @@ def active_items():
 @manage
 @require_safe
 def index(request):
-    items = active_items().select_related("category").prefetch_related("options")
+    items = (active_items().select_related("category").prefetch_related("options")
+             .defer("image_png").annotate(photo_size=Length("image_png")))
     term = request.GET.get("q", "").strip()[:120]
     group = request.GET.get("category", "")
     status = request.GET.get("status")

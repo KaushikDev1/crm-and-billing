@@ -158,3 +158,9 @@ def test_seed(monkeypatch, settings):
     monkeypatch.delenv("DEMO_PASSWORD")
     with pytest.raises(CommandError):
         call_command("seed_demo")
+
+
+def test_queryset_archive(client, data):
+    client.post(ROOT + "item/", data)
+    assert MenuItem.objects.all().delete()[0] == 1
+    assert MenuItem.objects.get().archived
