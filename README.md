@@ -1,4 +1,4 @@
-# Cafe POS • Phase 9
+# Cafe POS • Phase 10
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -54,7 +54,7 @@ python manage.py runserver 127.0.0.1:8010
 
 For later sessions activate the virtual environment, migrate and run the server.
 Open http://127.0.0.1:8010/ and use /admin/ with your own superuser.
-Bootstrap CSS loads from jsDelivr. GET /health/ runs SELECT 1 and returns
+WhiteNoise serves the bundled Bootstrap CSS and Chart.js files. GET /health/ runs SELECT 1 and returns
 HTTP 200 with {"status":"ok"} or 503 on a database error.
 
 ## PostgreSQL via Docker Compose
@@ -102,6 +102,7 @@ database creation permission. Coverage below 80% fails the suite.
 - config/ holds settings, URL routing, ASGI and WSGI entry points.
 - apps/accounts/ defines the custom user, admin registration and migrations.
 - apps/core/ contains database health checks.
+- apps/reports/ calculates sales and creates CSV and PDF reports, including queued PDFs.
 - templates/ contains the Bootstrap base and landing page.
 - tests/ exercises the foundation on either database.
 
@@ -378,3 +379,63 @@ the bill on PostgreSQL and rejects stale revisions, including duplicate
 submissions. See apps/billing/services/history.py and tests/test_history.py.
 Use the full verification commands above to include PostgreSQL concurrency
 tests. SQLite skips the two row-locking checks.
+
+## Sales dashboard and reports
+
+Owners and managers can open **Sales dashboard** in the cafe workspace
+at `/t/<slug>/reports/`. Cashiers retain their own shift view in bill history.
+Choose today, this week, this month, the last 7 or 30 days, or a custom
+inclusive range. Select daily, weekly or monthly grouping and apply the dates
+before downloading a CSV or A4 PDF. The default is seven days including today.
+The charts compare billed and net sales and show payments by mode. The tables
+and direct downloads also work without JavaScript or a running worker.
+
+- Dates use the invoice's issue time in Asia/Kolkata. Weeks begin on Monday.
+  Only days within the range count. Ranges spanning more than 730 days omit
+  periods with no invoices.
+- Issued count includes cancellations. Billed sales exclude cancellations.
+  Net sales subtract refunds from billed sales. Average net bill divides
+  net sales by the number of non-cancelled bills, including fully refunded
+  bills. A later refund changes the original invoice date's report.
+- GST, discounts, payment amounts, units and item and category totals exclude
+  cancellations and show original values before refunds. The refund ledger
+  records a bill amount without allocating it to items, GST or payment modes.
+  A split bill contributes each payment separately. Item totals include line
+  taxes and discounts before final bill rounding. Items rank by units sold.
+- Cashier and shift totals use the cashier recorded at checkout. Sales
+  without a shift appear under **No shift** for that cashier.
+
+### Background PDFs and email
+
+Compose starts Redis and a Celery worker alongside PostgreSQL and the web
+service. Run `docker compose exec worker celery -A config inspect ping`
+to check the worker. For a local SQLite server, run these commands in a
+second terminal from the project root with the same environment as the server.
+
+```sh
+source .venv/bin/activate
+docker compose up -d redis
+celery -A config worker --pool=solo --loglevel=INFO
+```
+
+The local default for CELERY_BROKER_URL is redis://127.0.0.1:6379/1.
+Compose uses redis://redis:6379/0 inside its network. Use a separate broker
+or Redis database for each environment so jobs reach the correct worker.
+
+Choose **Prepare PDF** or send a PDF to your account email. Use **Refresh
+status** to see your five latest jobs in this cafe. The worker uses the
+selected dates and the ledger at processing time. It checks membership
+and the recipient address before emailing. Only the requester with ongoing
+report access can download a saved PDF. A failed job can be submitted again.
+
+The development console backend writes the email and attachment to the worker
+log. Use demo data only. For real email, set EMAIL_BACKEND to
+`django.core.mail.backends.smtp.EmailBackend` and configure DEFAULT_FROM_EMAIL,
+EMAIL_HOST, EMAIL_PORT, EMAIL_USE_TLS, EMAIL_HOST_USER and EMAIL_HOST_PASSWORD
+in the private environment. Restart both processes. Backend acceptance does
+not guarantee inbox delivery. Saved PDFs remain in the application database.
+
+Run `python -m pytest tests/test_reports.py --no-cov` for focused checks.
+The dashboard uses bundled Chart.js 4.5.1 and Bootstrap 5.3.3 with their MIT
+licenses in the corresponding app's static/vendor directory. When updating
+either file, update its template integrity hash and rerun the asset test.
