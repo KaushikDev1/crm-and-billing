@@ -1,7 +1,7 @@
-# Cafe POS • Phase 6
+# Cafe POS • Phase 7
 
 Cafe owners can register and configure their own workspace. Menu management and
-demo accounts are available. Pricing previews are available. Checkout is a future phase. Use development data only.
+demo accounts are available. POS supports order review. Payments and invoices are planned for Phase 8. Use development data only.
 
 ## Owner onboarding
 
@@ -269,3 +269,36 @@ No new migration is needed. Demo GST is off until enabled in cafe settings.
 Run the full verification suite above. For focused checks use
 `python -m pytest tests/test_pricing.py tests/test_billing_preview.py --no-cov`.
 Confirm tax and service-charge policy with your accountant before live use.
+
+## Phase 7 • POS
+
+Apply `python manage.py migrate` to create the held-order table. In the cafe
+workspace choose **Open POS** as owner, manager or cashier. The route is
+`/t/<slug>/pos/`. Save cafe settings and add available menu items first.
+
+- Search by name or code, or choose a category. Items with options open a
+  variant and add-on picker. Click a cart line's name to edit options, note
+  or discount. Use the quantity buttons or Remove to adjust the cart.
+- Choose dine-in, takeaway or a table label. Customer name and phone are
+  optional. Check Inter-state for IGST. Item and bill discounts accept INR
+  or percent. Prices, availability, option ownership and taxes are recalculated
+  on the server. Amounts on the cards are base prices. Cart line totals include
+  allocated discounts, service and GST before whole-bill rounding.
+- **Hold** persists a draft. **Held** lists only the current user's drafts
+  in this cafe. Resume reopens a copy and recalculates current prices. Hold
+  again to update that draft. A stale revision cannot overwrite newer edits.
+  Discard removes a saved draft. Unheld edits are lost on page refresh.
+- **F2** starts a new cart. **F4** reviews the order. Review does not take a
+  payment, issue an invoice or remove a hold. Table assignment here is text
+  only. Floor and occupancy management are scheduled for Phase 14.
+- Set POS_DISCOUNT_LIMIT in the environment (default 10, integer 0–100).
+  If combined discounts exceed this percentage on any line, hold and review
+  each require a fresh active manager or owner username and six-digit PIN
+  from the same cafe. Failed attempts are rate limited. To test with the
+  password-only demo accounts, sign in as demo-owner and create a manager
+  with a PIN via Manage staff. Use test data only. PINs are never saved
+  in held orders. Audit events record discount actions and approving user IDs.
+
+The request handlers live in apps/billing/pos.py, cart validation in
+apps/billing/services/cart.py and the client in templates/billing/pos.*.
+Run the full suite above or `python -m pytest tests/test_pos.py --no-cov`.
