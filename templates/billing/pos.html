@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POS · {{ request.tenant.name }}</title>
+<style>{% include "billing/pos.css" %}</style>
+</head>
+<body>
+<header>
+  <a href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+  <span>{{ request.user.username }}</span>
+  <button id="fresh">New · F2</button>
+  <button id="holds">Held ({{ holds|length }})</button>
+</header>
+<main>
+<section class="catalog">
+  <div class="bar"><h1>Menu</h1><input id="search" type="search" placeholder="Search name or code" aria-label="Search menu"></div>
+  <div class="browse"><nav id="categories"></nav><div id="items"></div></div>
+</section>
+<aside id="order">
+  <div class="bar"><h2 id="title">Current order</h2><a href="#search">Menu ↑</a></div>
+  <div class="bar">
+    <select id="mode" aria-label="Order type"><option value="dine">Dine-in</option><option value="takeaway">Takeaway</option><option value="table">Table</option></select>
+    <input hidden id="table" maxlength="30" placeholder="Table number" aria-label="Table number">
+    <label><input type="checkbox" id="interstate"> Inter-state</label>
+  </div>
+  <details><summary>Customer details</summary>
+    <div class="bar"><input id="name" maxlength="100" placeholder="Name" aria-label="Customer name">
+    <input id="phone" type="tel" maxlength="16" placeholder="Phone" aria-label="Customer phone"></div>
+  </details>
+  <div id="lines"></div>
+  <div class="bar"><label for="discount">Bill discount</label>
+    <select id="kind" aria-label="Bill discount type"><option value="fixed">₹</option><option value="percent">%</option></select>
+    <input id="discount" inputmode="decimal" placeholder="0" maxlength="22">
+  </div>
+  <div id="notice" role="alert"></div>
+  <div id="totals" aria-live="polite"></div>
+  <div class="bar actions"><button id="hold">Hold</button><button class="primary" id="review">Review · F4</button></div>
+</aside>
+</main>
+<a class="jump" href="#order" id="jump">Cart</a>
+<dialog id="editor">
+  <form id="lineform">
+    <h2 id="itemname"></h2><p id="description"></p>
+    <div id="choices"></div>
+    <label>Item note<input id="note" maxlength="200" placeholder="Less sugar"></label>
+    <div class="bar"><label for="reduction">Item discount</label>
+      <select id="unit" aria-label="Item discount type"><option value="fixed">₹</option><option value="percent">%</option></select>
+      <input id="reduction" placeholder="0" maxlength="22" inputmode="decimal">
+    </div>
+    <div class="bar"><button type="button" data-close>Cancel</button><button class="primary">Save item</button></div>
+  </form>
+</dialog>
+<dialog id="saved">
+  <h2>My held orders</h2>
+  {% for order in holds %}
+  <div class="bar">
+    <button data-id="{{ order.pk }}" data-rev="{{ order.revision }}">Resume #{{ order.pk }} · {{ order.cart.name|default:order.cart.mode }} {{ order.cart.table }} · {{ order.updated|date:"d M H:i" }}</button>
+    <button data-delete="{{ order.pk }}" data-rev="{{ order.revision }}">Discard</button>
+  </div>
+  {% empty %}<p>No held orders.</p>{% endfor %}
+  <button data-close>Close</button>
+</dialog>
+<dialog id="approval">
+  <form id="authorize" autocomplete="off">
+    <h2>Approve discount</h2>
+    <p>Combined discount exceeds {{ limit }}% on an item. Use a manager or owner PIN.</p>
+    <input id="manager" required placeholder="Approver username" aria-label="Approver username">
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" required placeholder="6-digit PIN" aria-label="Approval PIN">
+    <div class="bar"><button type="button" data-close>Cancel</button><button class="primary">Approve</button></div>
+  </form>
+</dialog>
+<dialog id="summary"><h2>Order review</h2><div id="receipt"></div>
+  <p>Preview only. No payment taken or invoice issued.</p>
+  <button data-close>Back to order</button>
+</dialog>
+{% csrf_token %}
+{{ catalog|json_script:"catalog" }}
+<script>{% include "billing/pos.js" %}</script>
+</body></html>
