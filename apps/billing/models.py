@@ -58,6 +58,7 @@ class Bill(FinalRecord):
     snapshot = models.JSONField()
 
     class Meta:
+        indexes = [models.Index(fields=["tenant", "-issued", "-id"])]
         constraints = [
             models.UniqueConstraint(fields=["tenant", "number"], name="unique_bill_number"),
             models.UniqueConstraint(fields=["tenant", "checkout_id"], name="unique_checkout"),
@@ -90,3 +91,39 @@ class Payment(FinalRecord):
     @property
     def change(self):
         return self.tendered - self.amount
+
+
+class BillAdjustment(FinalRecord):
+    """One immutable approval per bill revision, stored apart from the paid sale."""
+
+    class Kind(models.TextChoices):
+        CANCEL = "cancel", "Cancellation"
+        REFUND = "refund", "Refund"
+
+    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name="adjustments")
+    revision = models.PositiveIntegerField()
+    kind = models.CharField(max_length=6, choices=Kind)
+    amount = models.DecimalField(max_digits=22, decimal_places=2)
+    reason = models.CharField(max_length=300, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approver_name = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            models.UniqueConstraint(fields=["bill", "revision"], name="one_approval_per_revision"),
+            models.UniqueConstraint(fields=["bill"], condition=models.Q(kind="cancel"),
+                                    name="one_cancellation_per_bill"),
+            models.CheckConstraint(
+                condition=(models.Q(kind="cancel", amount=0, revision=1) & ~models.Q(reason=""))
+                | models.Q(kind="refund", amount__gt=0),
+                name="valid_adjustment",
+            ),
+        ]
+
+    def save(self, **kwargs):
+        self.bind_tenant()
+        if self.bill.tenant_id != self.tenant_id:
+            raise PermissionDenied
+        return super().save(**kwargs)
