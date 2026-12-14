@@ -10,6 +10,7 @@
     <p>Signed in as <strong>{{ request.user.get_username }}</strong></p>
     <p class="badge text-bg-success">{{ membership.get_role_display }}</p>
     {% if membership.assignable_roles %}
+      <a class="btn btn-success mb-3" href="{% url "menu" request.tenant.slug %}">Manage menu</a>
       <a class="d-block" href="{% url 'staff' request.tenant.slug %}">Manage staff</a>
     {% elif membership.role == "cashier" %}
       <form method="post" action="{% url 'shift' request.tenant.slug on_shift|yesno:'close,open' %}">
