@@ -117,7 +117,7 @@ class ApprovalForm(forms.Form):
     amount = forms.DecimalField(max_digits=22, decimal_places=2, min_value=Decimal("0.01"),
                                 required=False, label="Refund amount (₹)")
     reason = forms.CharField(required=False, max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
-    confirm = forms.BooleanField(label="I approve this action")
+    confirm = forms.ChoiceField(choices=[("on", "I approve this action")])
 
     def clean(self):
         data = super().clean()
@@ -136,13 +136,12 @@ def detail(request, pk):
         raise PermissionDenied
     bill = get_object_or_404(with_status(visible_bills(request)), pk=pk)
     entries = list(bill.adjustments.all())
-    form = ApprovalForm(request.POST if request.method == "POST" else None,
-                        initial={"revision": len(entries)})
+    form = ApprovalForm(request.POST if request.method == "POST" else None)
     if form.is_valid():
         try:
-            approve(actor=request.user, bill_id=pk, **{
-                field: form.cleaned_data[field] for field in ("kind", "amount", "reason", "revision")
-            })
+            data = form.cleaned_data
+            approve(actor=request.user, bill_id=pk, kind=data["kind"], revision=data["revision"],
+                    amount=data["amount"], reason=data["reason"])
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         except IntegrityError:

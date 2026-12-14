@@ -182,3 +182,19 @@ def test_competing_approvals(sale):
         assert sorted(pool.map(worker, ["owner", "manager"])) == [302, 400]
     with tenant_scope(sale.tenant):
         assert BillAdjustment.objects.get().amount == 80
+
+
+def test_unconfirmed_refund_retains_amount_and_requires_csrf(client, sale):
+    response = post(client, sale, amount="13.42", reason="Wrong item", confirm="no")
+    assert response.status_code == 400
+    assert b'value="13.42"' in response.content and b"Wrong item" in response.content
+    csrf_client = Client(enforce_csrf_checks=True)
+    csrf_client.cookies.update(client.cookies)
+    assert post(csrf_client, sale, amount="10").status_code == 403
+    assert export(client)[0]["Status"] == "Paid"
+
+
+def test_single_full_refund(client, sale):
+    assert post(client, sale, amount="180").status_code == 302
+    assert export(client, status="refunded")[0]["Refunded INR"] == "180.00"
+    assert not export(client, status="partial")
