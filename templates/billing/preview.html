@@ -39,7 +39,9 @@
         <h2 class="h4">Price breakdown</h2>
         {% if quote %}
           {% for row in quote.lines %}
-          <p>Item {{ forloop.counter }} · {{ row.source.quantity }} × ₹{{ row.source.unit_price }} · {{ row.rate }}% GST · ₹{{ row.tax.total }}</p>
+          <details class="mb-2"><summary>Item {{ forloop.counter }} · {{ row.source.quantity }} × ₹{{ row.source.unit_price }} · {{ row.rate }}% GST · ₹{{ row.tax.total }}</summary>
+            <p>Item discount ₹{{ row.item_discount }} · Bill share ₹{{ row.bill_discount }}<br>Service ₹{{ row.tax.service_charge }} · Taxable ₹{{ row.tax.taxable }}<br>CGST ₹{{ row.tax.cgst }} · SGST ₹{{ row.tax.sgst }} · IGST ₹{{ row.tax.igst }}</p>
+          </details>
           {% endfor %}
           <dl class="row">
             <dt class="col-7">Subtotal</dt><dd class="col-5">₹{{ quote.subtotal }}</dd>
@@ -51,6 +53,7 @@
             <dt class="col-7">SGST</dt><dd class="col-5">₹{{ quote.tax.sgst }}</dd>
             <dt class="col-7">IGST</dt><dd class="col-5">₹{{ quote.tax.igst }}</dd>
             <dt class="col-7">Total GST</dt><dd class="col-5">₹{{ quote.tax.total_tax }}</dd>
+            <dt class="col-7">Before rounding</dt><dd class="col-5">₹{{ quote.tax.total }}</dd>
             <dt class="col-7">Round-off</dt><dd class="col-5">₹{{ quote.round_off }}</dd>
           </dl>
           <strong class="fs-4 text-success">Grand total ₹{{ quote.grand_total }}</strong>

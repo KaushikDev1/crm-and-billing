@@ -7,8 +7,12 @@ from .tax import PAISA, RATES, ZERO, Tax, line_tax, money
 
 def validate_amount(value, maximum, label):
     if (not isinstance(value, Decimal) or not value.is_finite()
-            or not ZERO <= value <= maximum or value != money(value)):
-        raise ValueError(f"Invalid {label}. Use a non-negative Decimal with at most two places.")
+            or value < ZERO):
+        raise ValueError(f"Invalid {label}. Use a non-negative decimal.")
+    if value > maximum:
+        raise ValueError(f"The {label} cannot exceed {maximum}.")
+    if value != money(value):
+        raise ValueError(f"The {label} may have at most two decimal places.")
 
 
 @dataclass(frozen=True)
@@ -21,11 +25,9 @@ class Discount:
             raise ValueError("Choose fixed or percent discount.")
         percent = self.kind == "percent"
         limit = 100 if percent else amount
-        validate_amount(self.value, Decimal("1e24"), "discount")
-        if self.value > limit:
-            raise ValueError("Discount exceeds the remaining amount or 100%.")
+        validate_amount(self.value, limit, "discount")
         if percent:
-            return money(amount * self.value / 100)
+            return money(amount * money(self.value) / 100)
         return money(self.value)
 
 
