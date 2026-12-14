@@ -1,7 +1,7 @@
-# Cafe POS • Phase 5
+# Cafe POS • Phase 6
 
 Cafe owners can register and configure their own workspace. Menu management and
-demo accounts are available. Billing is a future phase. Use development data only.
+demo accounts are available. Pricing previews are available. Checkout is a future phase. Use development data only.
 
 ## Owner onboarding
 
@@ -229,3 +229,43 @@ Repeating the command leaves existing demo data and passwords unchanged.
 
 Menu code lives in apps/menu/ and templates/menu/. Run the full verification
 suite above, including tests/test_menu.py and tests/test_onboarding.py.
+
+## Phase 6 • GST and pricing
+
+Sign in as an owner or manager and open **Check pricing** in the workspace
+(`/t/<slug>/pricing/`). Select one to three available base items. Enter
+quantities, optional line and bill discounts, and the supply type. Expand
+a result to inspect the per-item split. This calculator creates no orders,
+invoices or payments. It uses the existing menu and cafe settings tables.
+No new migration is needed. Demo GST is off until enabled in cafe settings.
+
+### Calculation policy
+
+- The public service in `apps/billing/services/catalog.py` resolves current
+  tenant prices from item and option IDs. A variant replaces the base price.
+  Each selected add-on applies once per unit. The calculator UI previews
+  base prices only. The service accepts variants and add-ons for later POS use.
+- `pricing.calculate` accepts Decimal rupees and percentages with at most two
+  decimal places, integer quantities from 1 to 999999 and rates 0, 5, 12 or 18.
+  Pass explicit inclusive and interstate flags. Supply type is caller-selected.
+  GST disabled treats listed amounts as final before service charge.
+- Apply item discounts to quantity times unit price. Fixed item discounts
+  apply once per line. Apply bill discount to the remaining subtotal.
+  Distribute it by remaining line value, assigning leftover paise to the
+  largest fractional remainders in stable input order. Reject over-discounting.
+- `tax.line_tax` extracts included GST as amount × rate / (100 + rate).
+  Service charge is computed per line on the discounted pre-tax base and is
+  included in taxable value at that item's rate. For inclusive prices retain
+  embedded tax and add GST on the charge. For exclusive prices calculate GST
+  on the combined taxable value.
+- Round monetary calculations half-up to paise. Split intra-state GST into
+  CGST and SGST, assigning any odd paisa to CGST. Inter-state uses IGST.
+  Round the final sum once to whole rupees by default. The signed adjustment
+  is separate. Set round_rupees=False for exact paise totals.
+- Example with two ₹90 items at 5% exclusive, ₹10 line discount and 10%
+  bill discount gives ₹153 before service. A 10% service charge adds ₹15.30,
+  GST adds ₹8.42 and rounding adds ₹0.28 for ₹177 payable.
+
+Run the full verification suite above. For focused checks use
+`python -m pytest tests/test_pricing.py tests/test_billing_preview.py --no-cov`.
+Confirm tax and service-charge policy with your accountant before live use.
