@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ bill.number }} · Paid</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3ef;color:#111;font:12px/1.4 monospace}
+nav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:20px auto}
+button,a{background:#155845;color:white;padding:12px;border:0;border-radius:7px;text-decoration:none;cursor:pointer;font:15px system-ui}
+main{margin:auto;background:white;padding:3mm;width:{{ width }}mm;max-width:100%;overflow-wrap:anywhere}
+h1{font-size:16px}header,footer{text-align:center}hr{border:0;border-top:1px dashed}
+.row{display:flex;justify-content:space-between;gap:4px}
+article,.row{break-inside:avoid}article{margin:8px 0}
+@media print{nav{display:none}body{background:white}main{margin:0}}
+@page{margin:0}
+</style>
+</head>
+<body>
+<nav>
+<a href="{% url 'pos' request.tenant.slug %}">New order</a>
+<a href="?width=58">58 mm</a><a href="?width=80">80 mm</a>
+<button onclick="window.print()">Print {{ width }} mm</button>
+<a href="?format=pdf">Download A4 PDF</a>
+</nav>
+<main>
+<header><h1>{{ s.business }}</h1>{{ s.address }}<br>{{ s.phone }}
+{% if s.gstin %}<br>GSTIN {{ s.gstin }}{% endif %}
+{% if s.fssai %}<br>FSSAI {{ s.fssai }}{% endif %}
+<hr><strong>PAID · {{ bill.number }}</strong><br>{{ bill.issued|date:"d M Y H:i T" }}</header>
+Cashier {{ s.cashier }}<br>{{ s.mode|title }} {{ s.table }}<br>{{ s.customer }} {{ s.customer_phone }}
+<hr>
+{% for row in s.lines %}
+<article><strong>{{ row.name }}</strong> {{ row.options|join:", " }}
+{% if row.hsn %} HSN {{ row.hsn }}{% endif %}
+<div class="row"><span>{{ row.qty }} × {{ row.rate }}</span><b>₹{{ row.total }}</b></div>
+GST {{ row.gst }}% · Disc {{ row.discount }}</article>
+{% endfor %}
+<hr>
+{% for label, value in totals %}
+<div class="row"><span>{{ label }}</span><b>₹{{ value }}</b></div>
+{% endfor %}
+<hr>
+{% for part in payments %}
+<div class="row"><b>{{ part.mode|upper }}</b><span>₹{{ part.amount }}</span></div>{{ part.reference }}
+{% if part.mode == "cash" %}Tendered ₹{{ part.tendered }}<br>Change ₹{{ part.change }}{% endif %}
+{% endfor %}
+<hr><footer>{{ s.footer }}</footer>
+</main></body></html>

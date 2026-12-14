@@ -9,7 +9,6 @@ from .tax import ZERO
 class Gateway(Protocol):
     def verify(self, *, mode: str, reference: str, amount: Decimal) -> bool:
         """Return whether the provider confirms this INR payment."""
-        ...
 
 
 class MockRazorpay:
