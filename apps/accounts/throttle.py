@@ -8,9 +8,13 @@ from django.utils.crypto import salted_hmac
 from .models import LoginWindow
 
 
+def window_key(key):
+    return salted_hmac("login-window", key, algorithm="sha256").hexdigest()
+
+
 def reserve(key, limit):
     now = timezone.now()
-    key = salted_hmac("login-window", key, algorithm="sha256").hexdigest()
+    key = window_key(key)
     LoginWindow.objects.filter(expires__lte=now).delete()
     LoginWindow.objects.get_or_create(key=key, defaults={"expires": now + timedelta(minutes=5)})
     return LoginWindow.objects.filter(key=key, attempts__lt=limit).update(attempts=F("attempts") + 1)
@@ -21,7 +25,10 @@ class LoginThrottle:
         self.get_response = get_response
 
     def __call__(self, request):
-        return self.get_response(request)
+        response = self.get_response(request)
+        if response.status_code == 302 and hasattr(request, "login_key"):
+            LoginWindow.objects.filter(key=window_key(request.login_key)).delete()
+        return response
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         name = request.resolver_match.view_name
@@ -31,3 +38,5 @@ class LoginThrottle:
         key = "identity:" + identity.strip().casefold()
         if not reserve("ip:" + request.META["REMOTE_ADDR"], 60) or not reserve(key, 5):
             return HttpResponse("Too many attempts. Retry in five minutes.", status=429)
+        if name != "password_reset":
+            request.login_key = key

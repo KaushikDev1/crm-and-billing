@@ -142,3 +142,9 @@ def test_password_reset(client, team):
     assert tablet.get(ROOT).status_code == 404
     assert signin(client, "password", PASSWORD).status_code == 200
     assert signin(client, "password", new).url == ROOT
+
+
+def test_successful_tablet_switches_do_not_lock_user(client, team):
+    for _ in range(6):
+        assert signin(client).url == ROOT
+        assert client.post(ROOT+"logout/").status_code == 302
