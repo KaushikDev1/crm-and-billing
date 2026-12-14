@@ -1,6 +1,6 @@
-# Cafe POS • Phase 2
+# Cafe POS • Phase 3
 
-Cafe workspaces now require an active membership. Staff roles, cafe signup,
+Cafe workspaces now require an active membership. Cafe signup,
 billing and demo accounts are future phases. Use development data only.
 
 ## Local setup (Python 3.12, SQLite)
@@ -82,7 +82,7 @@ database creation permission. Coverage below 80% fails the suite.
 ## Cafe workspaces
 
 Apply migrations with `python manage.py migrate`. For Compose, rebuild and
-start the web service as above. To try a workspace before staff login is
+start the web service as above. To try a workspace with an owner account before signup is
 available, create a local superuser, then run `python manage.py shell` (or
 `docker compose exec web python manage.py shell` in Compose) and enter:
 
@@ -94,7 +94,7 @@ from apps.tenants.models import Tenant, Membership
 user = get_user_model().objects.get(username=input("Local admin username: "))
 cafe, _ = Tenant.objects.get_or_create(slug="coffee-house", defaults={"name": "Coffee House"})
 with tenant_scope(cafe):
-    Membership.objects.get_or_create(user=user)
+    Membership.objects.update_or_create(user=user, defaults={"role": "owner"})
 ```
 
 Sign in at /admin/ and visit /t/coffee-house/ in the same browser. Even
@@ -118,3 +118,38 @@ separated by single hyphens.
   No database row-level security policies are configured.
 - Run the full suite as above or select the tenant cases with
   `python -m pytest tests/test_tenants.py`.
+
+## Staff access and shifts
+
+Run migrations first. Existing memberships default to cashier. Run the local
+provisioning example above with a trusted administrator to assign the first
+owner. The example explicitly promotes that account in coffee-house.
+
+1. Visit /login/ and enter the cafe slug, username and password.
+2. Owners can create managers and cashiers, change those roles and disable
+   or re-enable memberships. Managers can list and add cashiers only.
+   Staff creation uses a new platform username, email, password and a six-digit
+   cafe PIN. Use a separate email controlled by the staff member.
+3. Sign out and choose Tablet PIN on /login/ with the new username and cafe.
+   A PIN session expires after eight hours and applies only to that membership.
+   Password reset invalidates existing sessions but does not change the PIN.
+4. Cashiers can open or close their own shift and see their ten most recent
+   shifts. Signing out leaves the shift open. Disabling or promoting a cashier
+   closes any open shift. Sales will be attached when billing is implemented.
+
+The application records tenant-scoped sign-in outcomes for known active cafes,
+sign-outs, staff changes and shift transitions in AuditEvent. The audit dashboard
+is scheduled for Phase 13. Login windows are database-backed and shared across
+workers. Five failed attempts per username or 60 submissions per source IP in
+five minutes trigger a 429 on the next attempt. Configure the web server to
+provide a reliable REMOTE_ADDR behind proxies.
+
+Use /reset/ for email recovery. The default console backend prints private reset
+links to the local server console. For real delivery set EMAIL_BACKEND to
+django.core.mail.backends.smtp.EmailBackend and configure EMAIL_HOST,
+EMAIL_PORT, EMAIL_USE_TLS, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD and
+DEFAULT_FROM_EMAIL in the private environment. Keep DEBUG off outside local
+development. Tests use Django's in-memory mailbox.
+
+Run the full verification commands above. tests/test_staff.py covers staff
+and recovery. apps/accounts/ contains forms, views and login throttling.
