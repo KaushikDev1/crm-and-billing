@@ -123,3 +123,8 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="pos@localhost")
+
+# Percentage above which saving or reviewing a POS discount requires a PIN.
+POS_DISCOUNT_LIMIT = env.int("POS_DISCOUNT_LIMIT", default=10)
+if not 0 <= POS_DISCOUNT_LIMIT <= 100:
+    raise ImproperlyConfigured("POS_DISCOUNT_LIMIT must be between 0 and 100")
