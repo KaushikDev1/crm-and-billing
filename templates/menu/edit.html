@@ -1,0 +1,22 @@
+{% extends 'menu/base.html' %}
+{% block menu %}
+<section class="editor panel">
+  <h1>{% if editing %}Edit{% else %}Add{% endif %} {{ kind }}</h1>
+  {% if parent %}<p>For {{ parent.name }}</p>{% endif %}
+  {% if kind == "category" %}<p>Lower positions appear first.</p>{% endif %}
+  {% if form.instance.image_png %}<img width="100" height="100" src="{% url 'photo' slug editing %}" alt="Current photo">{% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="primary">Save {{ kind }}</button>
+    <a href="{% url 'menu' slug %}">Cancel</a>
+  </form>
+  {% if editing %}
+    <details class="mt-4">
+      <summary class="danger">{% if kind == "item" %}Archive item{% else %}Delete {{ kind }}{% endif %}</summary>
+      <form method="post" class="mt-2">{% csrf_token %}
+        <button class="danger" name="action" value="delete">Confirm removal</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endblock %}

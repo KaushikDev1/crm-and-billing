@@ -1,0 +1,17 @@
+{% extends 'menu/base.html' %}
+{% block menu %}
+<section class="editor panel">
+  {% if prices %}
+    <h1>Bulk prices</h1>
+    <p><a href="{% url 'prices_csv' slug %}">Download current prices</a>. Edit prices, keep the codes unchanged and remove rows you want to skip.</p>
+  {% else %}
+    <h1>Import items</h1>
+    <p><a href="{% url 'sample_csv' slug %}">Download sample CSV</a>. Use new codes and keep the header. Missing categories are created automatically.</p>
+  {% endif %}
+  <p>All rows must pass validation before any changes are saved.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="primary">{% if prices %}Update prices{% else %}Import items{% endif %}</button>
+  </form>
+</section>
+{% endblock %}

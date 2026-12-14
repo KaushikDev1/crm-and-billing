@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Menu · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<style>
+  .catalog {font-family:system-ui,sans-serif;color:#183c34;max-width:1120px;margin:auto}
+  .catalog a {color:#116553;text-underline-offset:4px}
+  .catalog .rowline {display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+  .catalog .spread {justify-content:space-between}
+  .catalog .panel {padding:1.2rem;border:1px solid #dae3dc;border-radius:16px;background:white;margin:1rem 0}
+  .catalog .pill,.catalog button {border:1px solid #becfc8;background:#fff;color:#174e40;border-radius:9px;padding:.6rem .9rem;font:inherit;cursor:pointer;text-decoration:none}
+  .catalog .primary {background:#155845;color:white;border-color:#155845}
+  .catalog .danger,.errorlist {color:#a63325}
+  .catalog input:not([type=checkbox]),.catalog select,.catalog textarea {background:white;border:1px solid #bccdc7;padding:.65rem;border-radius:8px;max-width:100%;box-sizing:border-box}
+  .catalog .editor {max-width:620px;margin:1rem auto}
+  .editor input:not([type=checkbox]),.editor select,.editor textarea {width:100%;display:block}
+  .catalog small {color:#516c64}
+  .catalog h2 {font-size:1.15rem;margin:0}
+  .catalog .gridlist {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:1rem}
+  .gridlist .panel {margin:0;overflow-wrap:anywhere}
+  .catalog img {object-fit:cover;border-radius:12px}
+  .catalog .tag {background:#eef5f0;border-radius:6px;padding:.25rem .5rem;font-size:.85rem}
+</style>
+<div class="catalog">
+  {% with slug=request.tenant.slug %}
+  <a href="{% url 'workspace' slug %}">{{ request.tenant.name }}</a> / <a href="{% url 'menu' slug %}">Menu</a>
+  {% for message in messages %}<div role="status" class="panel">{{ message }}</div>{% endfor %}
+  {% block menu %}{% endblock %}
+  {% endwith %}
+</div>
+{% endblock %}

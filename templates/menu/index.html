@@ -1,0 +1,56 @@
+{% extends 'menu/base.html' %}
+{% block menu %}
+<header class="rowline spread my-4">
+  <h1>Menu</h1>
+  <nav class="rowline">
+    <a href="{% url 'import_menu' slug %}">Import CSV</a>
+    <a href="{% url 'prices' slug %}">Bulk prices</a>
+    <a class="pill" href="{% url 'add_category' slug %}">+ Category</a>
+    {% if categories %}<a class="pill primary" href="{% url 'add_item' slug %}">+ Add item</a>{% endif %}
+  </nav>
+</header>
+<div class="rowline">
+  <strong>Edit categories</strong>
+  {% for category in categories %}
+    <a class="tag" href="{% url 'category' slug category.pk %}">{{ category.name }}</a>
+  {% empty %}Create a category first or import your menu.{% endfor %}
+</div>
+<form method="get" class="panel rowline">
+  <input style="flex:1 1 190px" type="search" name="q" aria-label="Search" placeholder="Search name or code" value="{{ term }}">
+  <select name="category" aria-label="Category">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.pk }}" {% if group == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <select name="status" aria-label="Availability">
+    <option value="">All statuses</option>
+    <option value="yes" {% if status == 'yes' %}selected{% endif %}>Available</option>
+    <option value="no" {% if status == 'no' %}selected{% endif %}>Unavailable</option>
+  </select>
+  <button class="primary">Filter</button><a href="{% url 'menu' slug %}">Clear</a>
+</form>
+<div class="gridlist">
+{% for item in items %}
+  <article class="panel">
+    <div class="rowline spread">
+      <small>{{ item.category }} · {{ item.code }}</small>
+      <span class="tag">{{ item.get_diet_display }}</span>
+    </div>
+    <div class="rowline my-3">
+      {% if item.image_png %}<img loading="lazy" width="68" height="68" src="{% url 'photo' slug item.pk %}" alt="">{% endif %}
+      <h2><a href="{% url 'item' slug item.pk %}">{{ item.name }}</a></h2>
+      <strong>₹{{ item.price }}</strong>
+    </div>
+    <small>GST {{ item.gst_rate }}%{% if item.hsn %} · HSN {{ item.hsn }}{% endif %}</small>
+    <p>{{ item.description }}</p>
+    {% for opt in item.options.all %}
+      <p><a href="{% url 'option' slug item.pk opt.pk %}">{{ opt.name }}</a> {% if opt.kind == 'addon' %}+{% endif %}₹{{ opt.price }}</p>
+    {% endfor %}
+    <a href="{% url 'add_option' slug item.pk %}">+ Variant or add-on</a>
+    <form method="post" class="rowline spread mt-3" action="{% url 'item' slug item.pk %}">
+      {% csrf_token %}<strong>{{ item.available|yesno:"Available,Unavailable" }}</strong>
+      <button name="action" value="toggle">{{ item.available|yesno:"Pause,Resume" }}</button>
+    </form>
+  </article>
+{% empty %}<p>No matching items.</p>{% endfor %}
+</div>
+{% endblock %}
