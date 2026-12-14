@@ -12,6 +12,7 @@
     <a class="btn btn-success d-block mb-3" href="{% url "pos" request.tenant.slug %}">Open POS</a>
     <a class="btn btn-outline-success d-block mb-3" href="{% url "bill_history" request.tenant.slug %}">Bill history</a>
     {% if membership.assignable_roles %}
+      <a class="btn btn-outline-success d-block mb-3" href="{% url "reports" request.tenant.slug %}">Sales dashboard</a>
       <a class="btn btn-success mb-3" href="{% url "menu" request.tenant.slug %}">Manage menu</a>
       <a class="btn btn-outline-success mb-3" href="{% url "pricing" request.tenant.slug %}">Check pricing</a>
       <a class="d-block" href="{% url 'staff' request.tenant.slug %}">Manage staff</a>

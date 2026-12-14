@@ -8,11 +8,14 @@ from apps.billing.history import detail, history
 from apps.billing.invoices import invoice, pay
 from apps.billing.pos import pos, pos_photo
 from apps.billing.views import preview
+from apps.reports.views import dashboard, job_pdf
 from apps.core.views import health
 from apps.tenants import onboarding
 from apps.tenants.views import workspace
 
 urlpatterns = [
+    path("t/<slug:tenant_slug>/reports/", dashboard, name="reports"),
+    path("t/<slug:tenant_slug>/reports/<int:pk>/pdf/", job_pdf, name="report_pdf"),
     path("t/<slug:tenant_slug>/bills/", history, name="bill_history"),
     path("t/<slug:tenant_slug>/bills/<int:pk>/", detail, name="bill_detail"),
     path("t/<slug:tenant_slug>/pos/pay/", pay, name="pay"),
