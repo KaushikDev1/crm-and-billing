@@ -1,0 +1,88 @@
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.core.validators import RegexValidator
+from django.db import models
+
+from .context import check_tenant, tenant_id
+
+
+class Tenant(models.Model):
+    """Platform directory. A directory entry alone never grants access."""
+
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(
+        unique=True,
+        validators=[RegexValidator(r"^[a-z0-9]+(-[a-z0-9]+)*\Z",
+                                   "Use lowercase words separated by hyphens.")],
+    )
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class TenantQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        if {"tenant", "tenant_id", "pk", self.model._meta.pk.name} & kwargs.keys():
+            raise PermissionDenied("Cannot reassign tenant or identity")
+        return super().update(**kwargs)
+
+    def bulk_create(self, objs, *args, **kwargs):
+        # Conflict updates can target another tenant's primary key.
+        if args or kwargs.get("update_conflicts"):
+            raise PermissionDenied("Use plain inserts with named options")
+        objs = list(objs)
+        for obj in objs:
+            obj.bind_tenant()
+        return super().bulk_create(objs, **kwargs)
+
+
+class TenantManager(models.Manager.from_queryset(TenantQuerySet)):
+    def get_queryset(self):
+        qs = super().get_queryset()
+        current = tenant_id()
+        return qs.none() if current is None else qs.filter(tenant_id=current)
+
+
+class TenantRecord(models.Model):
+    tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT)
+    objects = TenantManager()
+
+    class Meta:
+        abstract = True
+
+    def bind_tenant(self):
+        if self._state.adding and self.tenant_id is None:
+            self.tenant_id = tenant_id()
+        check_tenant(self.tenant_id)
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
+        self.bind_tenant()
+        if self._state.adding:
+            # A supplied primary key must never turn an insert into an update.
+            force_insert = True
+        else:
+            if not type(self).objects.using(using).filter(pk=self.pk).exists():
+                raise PermissionDenied("Record outside this tenant")
+            force_update = True
+        return super().save(force_insert=force_insert, force_update=force_update,
+                            using=using, update_fields=update_fields)
+
+    def delete(self, using=None, keep_parents=False):
+        check_tenant(self.tenant_id)
+        return type(self).objects.using(using).filter(pk=self.pk).delete()
+
+
+class Membership(TenantRecord):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="memberships")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "user"], name="unique_tenant_user")
+        ]
