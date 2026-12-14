@@ -1,7 +1,7 @@
-# Cafe POS • Phase 4
+# Cafe POS • Phase 5
 
-Cafe owners can register and configure their own workspace. Billing and demo
-accounts are future phases. Use development data only.
+Cafe owners can register and configure their own workspace. Menu management and
+demo accounts are available. Billing is a future phase. Use development data only.
 
 ## Owner onboarding
 
@@ -20,7 +20,8 @@ Use the slug, lowercase email and password at /login/ to return.
 - Choose GST on or off, a default slab (0, 5, 12 or 18 percent), inclusive
   or exclusive pricing, service charge (0–100 percent), receipt type
   (58 mm, 80 mm or A4) and footer. Enable GST only after saving a GSTIN.
-  Sample menu selection records a preference for Phase 5. No items are loaded yet.
+  Selecting the sample menu loads 20 starter items once. Existing opt-ins are
+  processed on migration. Existing codes and edited prices are preserved.
 - Reopen Finish setup or Cafe settings from the workspace to resume or edit.
   Only owners may change settings. Saved preferences will be used by future
   menu, tax and invoice modules.
@@ -178,3 +179,53 @@ development. Tests use Django's in-memory mailbox.
 
 Run the full verification commands above. tests/test_staff.py covers staff
 and recovery. apps/accounts/ contains forms, views and login throttling.
+
+## Menu management
+
+Run migrations before opening **Manage menu** in the workspace. Owners and
+managers can use /t/<slug>/menu/. Cashiers have no menu administration access.
+Create a category first. Click its name to edit its position (lowest first)
+or delete it when unused. Click an item name to edit it or expand Archive
+item to confirm removal. Archived records retain their codes and category
+references. Pause and resume availability without archiving.
+
+Item codes are uppercased and unique per cafe. Price is in rupees with up
+to two decimal places. HSN accepts 4, 6 or 8 digits. Photos follow the same
+private storage and size rules as cafe logos. Choose **Variant or add-on**
+on an item card to set full variant prices or extra charges. Click an
+option name to edit or remove it.
+
+### CSV workflows
+
+- **Import CSV** offers a sample with the exact header
+  `category,code,name,price,gst_rate,diet,hsn,description`. Use new codes,
+  a numeric GST rate (0, 5, 12 or 18) and veg or non-veg. HSN and description
+  may be empty. Missing categories are created. New items are available.
+- **Bulk prices** downloads a `code,price` file for non-archived items.
+  Keep only rows to update and upload the edited file. This changes base
+  prices and records audit events. Option prices are edited separately.
+- Both imports require UTF-8 with headers, up to 500 rows and 1 MB. A single
+  invalid row cancels the entire import. Correct the error and resubmit.
+
+### Local demo
+
+Run only in a development database. Choose a strong temporary password
+when prompted. The management command reads DEMO_PASSWORD from the process
+environment and does not print or store a plaintext password.
+
+```bash
+read -rsp 'Local demo password: ' DEMO_PASSWORD
+export DEMO_PASSWORD
+python manage.py seed_demo
+unset DEMO_PASSWORD
+```
+
+For Compose, replace the Python command above with
+`docker compose exec -T -e DEMO_PASSWORD web python manage.py seed_demo`.
+Use cafe slug **demo**, username **demo-owner**, **demo-manager** or
+**demo-cashier**, password mode and the chosen password at /login/.
+The seed creates five categories, 20 items, coffee sizes and extra shots.
+Repeating the command leaves existing demo data and passwords unchanged.
+
+Menu code lives in apps/menu/ and templates/menu/. Run the full verification
+suite above, including tests/test_menu.py and tests/test_onboarding.py.
