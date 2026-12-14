@@ -1,8 +1,7 @@
-# Cafe POS • Phase 1
+# Cafe POS • Phase 2
 
-Development foundation for a restaurant POS. Only platform admin, a landing page
-and database health checks are available. Tenant isolation, staff roles, billing
-and demo accounts are future phases. Do not use real customer data yet.
+Cafe workspaces now require an active membership. Staff roles, cafe signup,
+billing and demo accounts are future phases. Use development data only.
 
 ## Local setup (Python 3.12, SQLite)
 
@@ -79,3 +78,43 @@ database creation permission. Coverage below 80% fails the suite.
 - apps/core/ contains database health checks.
 - templates/ contains the Bootstrap base and landing page.
 - tests/ exercises the foundation on either database.
+
+## Cafe workspaces
+
+Apply migrations with `python manage.py migrate`. For Compose, rebuild and
+start the web service as above. To try a workspace before staff login is
+available, create a local superuser, then run `python manage.py shell` (or
+`docker compose exec web python manage.py shell` in Compose) and enter:
+
+```python
+from django.contrib.auth import get_user_model
+from apps.tenants.context import tenant_scope
+from apps.tenants.models import Tenant, Membership
+
+user = get_user_model().objects.get(username=input("Local admin username: "))
+cafe, _ = Tenant.objects.get_or_create(slug="coffee-house", defaults={"name": "Coffee House"})
+with tenant_scope(cafe):
+    Membership.objects.get_or_create(user=user)
+```
+
+Sign in at /admin/ and visit /t/coffee-house/ in the same browser. Even
+superusers need membership. Anonymous, inactive and unrelated accounts get
+404, as do unknown or disabled cafes. A user can belong to multiple cafes
+with one membership per cafe. Use lowercase alphanumeric slug segments
+separated by single hyphens.
+
+### Developer isolation rules
+
+- apps/tenants/ owns the global cafe directory, memberships and request scope.
+  Use the tenant_slug URL parameter for all cafe views. Middleware checks
+  membership after Django authentication and sets request.tenant.
+- Inherit TenantRecord for cafe data. Its objects manager filters by the
+  current cafe. Missing scope yields no records and rejects object creation.
+  Use tenant_scope only from trusted scripts after verifying the target.
+- Keep evaluated objects and cached query results within the same request.
+  Django platform users and Tenant are global. The isolation layer operates
+  in the application. Raw SQL, Django internal base managers and unscoped
+  joins from global models can bypass it. Never expose those to cafe views.
+  No database row-level security policies are configured.
+- Run the full suite as above or select the tenant cases with
+  `python -m pytest tests/test_tenants.py`.
