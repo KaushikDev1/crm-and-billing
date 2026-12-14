@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Sales · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<style>
+.analytics {color:#173933;font:15px/1.45 system-ui,sans-serif;max-width:1180px;margin:auto;--green:#126552}
+.analytics * {box-sizing:border-box}
+.analytics a {color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.analytics .spread,.analytics .tools {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.analytics .tools {justify-content:flex-start}
+.analytics h1 {letter-spacing:-.04em;font-size:clamp(1.8rem,4vw,2.5rem);margin:16px 0}
+.analytics h2 {font-size:1.1rem;margin:0 0 12px}
+.analytics .box {background:#fff;border:1px solid #dce6e2;border-radius:16px;padding:18px;min-width:0}
+.analytics .space {margin-bottom:16px}
+.analytics button,.analytics .btnlink,.analytics select,.analytics input {font:inherit;border:1px solid #cddbd5;padding:9px 13px;background:white;color:var(--green);border-radius:9px;cursor:pointer;text-decoration:none;max-width:100%}
+.analytics button,.analytics .btnlink {font-weight:600}
+.analytics button:hover,.analytics .btnlink:hover {background:#dceee6}
+.analytics .primary,.analytics .primary:hover {background:var(--green);color:white}
+.analytics .filters {align-items:end}
+.analytics label,.analytics small,.analytics .muted {font-size:13px;color:#516d65}
+.analytics label {display:block;font-weight:600;margin-bottom:5px}
+.analytics .stats,.analytics .charts,.analytics .tables {display:grid;gap:14px}
+.analytics .stats {grid-template-columns:repeat(5,minmax(0,1fr))}
+.analytics .metric {font-variant-numeric:tabular-nums;font-size:clamp(1.1rem,2vw,1.5rem);font-weight:700;overflow-wrap:anywhere}
+.analytics .stats .box:first-child {background:#114f42;color:white}
+.analytics .stats .box:first-child small {color:#d6f4ea}
+.analytics .charts {grid-template-columns:1.65fr 1fr}
+.analytics .plot {height:240px;position:relative}
+.analytics .tables {grid-template-columns:1fr 1fr}
+.analytics .wide {grid-column:1/-1}
+.analytics .scroll {overflow:auto;max-height:360px}
+.analytics table {width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.analytics th,.analytics td {padding:10px;border-bottom:1px solid #e4ede8}
+.analytics th {color:#526e65;background:#f3f8f5;position:sticky;top:0;font-size:13px}
+.analytics th:first-child,.analytics td:first-child {text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:100px}
+.analytics .errorlist {color:#ad3428}
+.analytics .job {padding:12px 0;border-top:1px solid #e4ede8}
+@media(max-width:950px){.analytics .stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.analytics .charts,.analytics .tables{grid-template-columns:minmax(0,1fr)}.analytics .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.analytics .box{padding:12px}.analytics .tools{gap:8px}}
+</style>
+<div class="analytics">
+  <nav class="spread">
+    <a href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+    <a href="{% url 'bill_history' request.tenant.slug %}">Bill history</a>
+  </nav>
+  <div class="spread">
+    <h1>Sales dashboard</h1>
+    {% if report %}
+    <div class="tools">
+      <a class="btnlink" href="{% querystring format='csv' %}">Download CSV</a>
+      <a class="btnlink primary" href="{% querystring format='pdf' %}">Download PDF</a>
+    </div>
+    {% endif %}
+  </div>
+  {% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+  <section class="box space">
+    <div class="tools space">
+      {% for name,day in presets %}
+      <a class="btnlink" href="?start={{ day|date:'Y-m-d' }}&amp;end={{ today|date:'Y-m-d' }}&amp;interval=day">{{ name }}</a>
+      {% endfor %}
+    </div>
+    <form method="get" class="tools filters">
+      {{ form.non_field_errors }}
+      {% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+      <button class="primary">Apply dates</button>
+    </form>
+  </section>
+  {% if report %}
+  <div class="spread space">
+    <strong>{{ report.start|date:"j M Y" }} – {{ report.end|date:"j M Y" }}</strong>
+    <small>INR · Invoice dates in IST · Net sales after refunds and cancellations</small>
+  </div>
+  {% if not report.total.issued %}<p class="box">No bills issued in this period. Try a different date range.</p>{% endif %}
+  <section class="stats space">
+    {% for name,value in metrics %}
+    <div class="box"><small>{{ name }}</small><div class="metric">{% if name != 'Bills issued' and name != 'Cancellations' and name != 'Non-cancelled bills' %}₹{% endif %}{{ value }}</div></div>
+    {% endfor %}
+  </section>
+  <div class="charts space" id="charts" hidden>
+    <section class="box">
+      <h2>Sales trend</h2>
+      <div class="plot"><canvas id="trend" aria-label="Billed and net sales by period"></canvas></div>
+    </section>
+    <section class="box">
+      <h2>Payments before refunds</h2>
+      {% if report.total.billed %}
+      <div class="plot"><canvas id="mix" aria-label="Payment breakdown"></canvas></div>
+      {% else %}<p>No payments for this period.</p>{% endif %}
+    </section>
+  </div>
+  <div class="box space">
+    <h2>Background reports</h2>
+    <form method="post" class="tools space">{% csrf_token %}
+      <button name="action" value="queue">Prepare PDF</button>
+      {% if request.user.email %}
+      <button name="action" value="email">Email PDF to {{ request.user.email }}</button>
+      {% else %}<small>Add an account email to enable email reports.</small>{% endif %}
+      <a href="{% querystring %}">Refresh status</a>
+    </form>
+    {% for job in jobs %}
+    <div class="spread job">
+      <span>{{ job.start|date:"j M Y" }} – {{ job.end|date:"j M Y" }} · {{ job.get_interval_display }} · {{ job.get_state_display }}</span>
+      {% if job.recipient and job.state == 'ready' %}<small>{{ job.emailed|yesno:"Mail backend accepted,Email not sent" }}</small>{% endif %}
+      {% if job.state == 'ready' %}<a href="{% url 'report_pdf' request.tenant.slug job.pk %}">Open PDF #{{ job.pk }}</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted">{{ notes.0 }} {{ notes.1 }}{% if report.interval == "week" %} {{ notes.2 }}{% endif %}</p>
+  <div class="tables">
+    {% for title,headers,rows in sections %}
+    <section class="box {% if forloop.counter >= 3 %}wide{% endif %}">
+      <h2>{{ title }}</h2>
+      {% if rows %}
+      <div class="scroll">
+        <table><thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+      </div>
+      {% else %}<small>No sales to display.</small>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {{ report.chart|json_script:"trend-data" }}
+  {{ sections.0.2|json_script:"mode-data" }}
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+  <script>
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!window.Chart) return;
+    const data = JSON.parse(document.getElementById("trend-data").textContent);
+    const modes = JSON.parse(document.getElementById("mode-data").textContent);
+    document.getElementById("charts").hidden = false;
+    const currency = new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR"});
+    const plugins = {legend:{position:"bottom"},tooltip:{callbacks:{
+      label: point => (point.dataset.label || point.label) + " " + currency.format(point.raw)
+    }}};
+    const options = {responsive:true,maintainAspectRatio:false,plugins};
+    new Chart(document.getElementById("trend"), {
+      type:"line", data:{labels:data.labels,datasets:[
+        {label:"Net",data:data.net,borderColor:"#106750",backgroundColor:"#10675018",fill:true},
+        {label:"Billed",data:data.billed,borderColor:"#cc8027",borderDash:[6,5],pointRadius:2}
+      ]},
+      options:{...options, interaction:{mode:"index",intersect:false},
+        scales:{y:{beginAtZero:true},x:{ticks:{maxTicksLimit:8}}}}
+    });
+    if (document.getElementById("mix")) new Chart(document.getElementById("mix"), {
+      type:"doughnut", data:{labels:modes.map(row=>row[0]),datasets:[
+        {data:modes.map(row=>row[2]),backgroundColor:["#106750","#e9a744","#5772b3"]}
+      ]}, options
+    });
+  });
+  </script>
+  {% endif %}
+</div>
+{% endblock %}
