@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Sales · {{ request.tenant.name }}{% endblock %}
 {% block content %}
 <style>
@@ -120,7 +121,7 @@
   </div>
   {{ report.chart|json_script:"trend-data" }}
   {{ sections.0.2|json_script:"mode-data" }}
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+  <script defer src="{% static 'vendor/chart.js@4.5.1/chart.umd.min.js' %}" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
   <script>
   document.addEventListener("DOMContentLoaded", () => {
     if (!window.Chart) return;

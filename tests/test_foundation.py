@@ -7,7 +7,7 @@ def test_home(client):
     response = client.get(reverse("home"))
     assert response.status_code == 200
     assert {"home.html", "base.html"} <= {t.name for t in response.templates}
-    assert b"bootstrap@5" in response.content
+    assert b"/static/vendor/bootstrap%405" in response.content
 
 
 @pytest.mark.django_db

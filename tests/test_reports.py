@@ -185,3 +185,18 @@ def test_queue_offline_and_missing_email(cafe, client, monkeypatch):
     User.objects.filter(username="owner").update(email="")
     assert client.post(URL, {"action":"email"}).status_code == 400
     assert Client(enforce_csrf_checks=True).post(URL, {"action":"queue"}).status_code == 403
+
+
+def test_dashboard_assets_match_integrity_hashes_without_cdn(cafe, client):
+    import base64
+    import hashlib
+    import re
+
+    page = client.get(URL).content.decode()
+    assets = re.findall(r'(?:href|src)="(/static/vendor/[^"]+)"\s+integrity="sha384-([^"]+)"', page)
+    assert len(assets) == 2
+    for url, expected in assets:
+        response = client.get(url)
+        assert response.status_code == 200
+        digest = hashlib.sha384(b"".join(response.streaming_content)).digest()
+        assert base64.b64encode(digest).decode() == expected
