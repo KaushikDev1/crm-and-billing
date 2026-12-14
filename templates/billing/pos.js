@@ -147,7 +147,7 @@ function showTotals(data) {
     Taxable:data.tax.taxable, CGST:data.tax.cgst, SGST:data.tax.sgst,
     IGST:data.tax.igst, "Total GST":data.gst, "Round-off":data.rounding, Total:data.total
   })) {
-    const div = node("div", name, name === "Total" ? "amount grand" : "amount");
+    const div = node("div", name === "Discounts" ? "Discounts (deducted)" : name, name === "Total" ? "amount grand" : "amount");
     div.append(node("strong", "₹" + value));
     $("totals").append(div);
   }
@@ -199,7 +199,9 @@ async function finish(credentials = {}) {
     showTotals(data);
     $("receipt").replaceChildren();
     lines.forEach((row, i) => $("receipt").append(node("p", row.qty + " × " + label(row) + " · ₹" + data.lines[i])));
-    $("receipt").append($("totals").cloneNode(true));
+    const breakdown = $("totals").cloneNode(true);
+    breakdown.removeAttribute("id");
+    $("receipt").append(breakdown);
     $("summary").showModal();
   } catch (error) {
     $("notice").textContent = error.message;
@@ -216,14 +218,14 @@ $("authorize").onsubmit = event => {
 };
 $("approval").onclose = () => $("authorize").reset();
 $("fresh").onclick = () => {
-  if (!lines.length || confirm("Clear this cart? Held orders stay saved.")) location.assign(location.pathname);
+  if ((!lines.length && !$("name").value && !$("phone").value) || confirm("Clear this cart? Held orders stay saved.")) location.assign(location.pathname);
 };
 $("holds").onclick = () => $("saved").showModal();
 $("saved").onclick = async event => {
   const {id, rev, delete:remove} = event.target.dataset;
   if (!id && !remove) return;
   if (remove && !confirm("Discard this saved order?")) return;
-  if (id && lines.length && !confirm("Replace the current cart with this hold?")) return;
+  if (id && (lines.length || $("name").value || $("phone").value) && !confirm("Replace the current cart with this hold?")) return;
   const ref = {hold_id:id || remove, revision:rev};
   try {
     const data = await send(remove ? "discard" : "resume", ref);

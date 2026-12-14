@@ -1,4 +1,4 @@
-"""Validate browser drafts and retain only non-sensitive order inputs."""
+"""Validate browser drafts and retain only permitted order fields."""
 from decimal import Decimal
 import re
 
