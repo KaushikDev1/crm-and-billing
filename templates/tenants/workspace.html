@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ membership.tenant.name }} · Cafe POS{% endblock %}
+{% block content %}
+  <section class="mx-auto col-lg-6 bg-white shadow-sm rounded-4 p-5">
+    <p class="text-success fw-bold text-uppercase">Cafe POS</p>
+    <h1>{{ membership.tenant.name }}</h1>
+    <p>Signed in as <strong>{{ request.user.get_username }}</strong></p>
+    <span class="badge text-bg-success">Active membership</span>
+  </section>
+{% endblock %}
