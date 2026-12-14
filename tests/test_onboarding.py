@@ -34,7 +34,8 @@ def test_full_setup(client, cafe):
     assert member.user.username == "owner@example.org"
     assert not member.user.is_staff
     assert client.get(BILLING).url == PROFILE
-    assert client.get(PROFILE).status_code == 200
+    form = client.get(PROFILE).context["form"]
+    assert not form.is_bound and form["phone"].value() == SIGNUP["phone"]
     assert client.post(PROFILE, DETAILS).url == BILLING
     assert client.get(BILLING).status_code == 200
     assert client.post(BILLING, dict(gst_enabled="on", gst_rate=12, inclusive="on",
@@ -45,6 +46,7 @@ def test_full_setup(client, cafe):
     assert settings.gstin == DETAILS["gstin"].upper() and settings.gst_enabled
     assert settings.gst_rate == 12 and str(settings.service_charge) == "2.50"
     assert settings.printer == "58" and settings.footer == "Thanks"
+    assert client.get(BILLING).context["form"]["printer"].value() == "58"
     assert AuditEvent.objects.count() == 3
     assert "gstin" in client.post(PROFILE, dict(DETAILS, gstin="")).context["form"].errors
     client.logout()

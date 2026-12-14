@@ -53,7 +53,7 @@ def setup(request, step):
         return redirect("setup", cafe.slug, "profile")
     form_class = BillingForm if billing else ProfileForm
     form = form_class(request.POST if request.method == "POST" else None,
-                      request.FILES, instance=profile)
+                      request.FILES or None, instance=profile)
     if form.is_valid():
         if billing:
             profile.complete = True
