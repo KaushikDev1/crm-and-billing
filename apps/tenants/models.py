@@ -94,3 +94,41 @@ class Membership(TenantRecord):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "user"], name="unique_tenant_user")
         ]
+
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        MANAGER = "manager", "Manager"
+        CASHIER = "cashier", "Cashier"
+
+    role = models.CharField(max_length=10, choices=Role, default=Role.CASHIER)
+    pin_hash = models.CharField(max_length=128, blank=True, editable=False)
+
+    @property
+    def assignable_roles(self):
+        return {
+            self.Role.OWNER: (self.Role.MANAGER, self.Role.CASHIER),
+            self.Role.MANAGER: (self.Role.CASHIER,),
+        }.get(self.role, ())
+
+    def pin_stamp(self):
+        from django.utils.crypto import salted_hmac
+        return salted_hmac("cafe.pin", f"{self.pk}:{self.pin_hash}:{self.user.password}:{self.role}").hexdigest()
+
+
+class Shift(TenantRecord):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    opened = models.DateTimeField(auto_now_add=True)
+    closed = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "user"], condition=models.Q(closed=None),
+                                    name="one_open_shift")
+        ]
+
+
+class AuditEvent(TenantRecord):
+    actor_id = models.PositiveBigIntegerField(null=True)
+    action = models.CharField(max_length=40)
+    subject_id = models.PositiveBigIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
