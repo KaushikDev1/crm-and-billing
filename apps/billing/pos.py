@@ -13,7 +13,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.accounts.throttle import reserve
+from apps.accounts.models import LoginWindow
+from apps.accounts.throttle import reserve, window_key
 from apps.menu.models import MenuItem
 from apps.tenants.models import AuditEvent, Membership
 from .models import HeldOrder
@@ -51,15 +52,18 @@ def approval(request):
     pin = request.POST.get("pin", "")
     if not username or not pin:
         return None
-    if not reserve(f"approval:{request.tenant.pk}:{request.user.pk}", 5):
+    actor_key = f"approval:{request.tenant.pk}:{request.user.pk}"
+    identity = "identity:" + username.casefold()
+    if not reserve(actor_key, 5):
         return None
-    if not reserve("identity:" + username.casefold(), 5):
+    if not reserve(identity, 5):
         return None
     member = Membership.objects.filter(
         role__in=["manager", "owner"], is_active=True, user__is_active=True,
         user__username=username,
     ).first()
     if member and member.pin_hash and check_password(pin, member.pin_hash):
+        LoginWindow.objects.filter(key__in=[window_key(actor_key), window_key(identity)]).delete()
         return member.user_id
     return None
 
