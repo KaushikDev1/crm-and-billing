@@ -3,6 +3,9 @@
 {% block content %}
   <section class="mx-auto col-lg-6 bg-white shadow-sm rounded-4 p-5">
     <p class="text-success fw-bold text-uppercase">Cafe POS</p>
+    {% if membership.role == "owner" %}
+      <a class="float-end" href="{% url "setup" request.tenant.slug "profile" %}">{% if profile.complete %}Cafe settings{% else %}Finish setup{% endif %}</a>
+    {% endif %}
     <h1>{{ membership.tenant.name }}</h1>
     <p>Signed in as <strong>{{ request.user.get_username }}</strong></p>
     <p class="badge text-bg-success">{{ membership.get_role_display }}</p>

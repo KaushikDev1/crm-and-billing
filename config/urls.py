@@ -5,9 +5,13 @@ from django.views.generic import TemplateView
 from django.contrib.auth import views as auth
 from apps.accounts import views
 from apps.core.views import health
+from apps.tenants import onboarding
 from apps.tenants.views import workspace
 
 urlpatterns = [
+    path("signup/", onboarding.signup, name="signup"),
+    path("t/<slug:tenant_slug>/setup/<str:step>/", onboarding.setup, name="setup"),
+    path("t/<slug:tenant_slug>/logo/", onboarding.logo, name="cafe_logo"),
     path("login/", views.sign_in, name="login"),
     path("reset/", auth.PasswordResetView.as_view(template_name="accounts/form.html", email_template_name="accounts/email.txt"), name="password_reset"),
     path("reset/sent/", auth.PasswordResetDoneView.as_view(template_name="accounts/sent.html"), name="password_reset_done"),
