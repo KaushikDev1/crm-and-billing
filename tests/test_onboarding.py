@@ -6,6 +6,7 @@ from django.db import IntegrityError
 from PIL import Image
 
 from apps.accounts.models import User
+from apps.menu.models import MenuItem
 from apps.tenants.context import tenant_scope
 from apps.tenants.models import AuditEvent, CafeSettings, Membership, Tenant
 
@@ -43,6 +44,7 @@ def test_full_setup(client, cafe):
                                      sample_menu="on")).url == ROOT
     settings = CafeSettings.objects.get()
     assert settings.complete and settings.sample_menu and settings.inclusive
+    assert MenuItem.objects.count() == 20
     assert settings.gstin == DETAILS["gstin"].upper() and settings.gst_enabled
     assert settings.gst_rate == 12 and str(settings.service_charge) == "2.50"
     assert settings.printer == "58" and settings.footer == "Thanks"
