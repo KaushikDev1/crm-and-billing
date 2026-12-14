@@ -194,7 +194,7 @@ async function finish(credentials = {}) {
   $("hold").disabled = $("review").disabled = true;
   document.querySelector("header").inert = $("items").inert = true;
   try {
-    const data = await send(action, {...reference, cart:JSON.stringify(cart()), ...credentials});
+    const data = await send(action, {...reference, cart:JSON.stringify(cart()), checkout_id:checkoutId, ...credentials});
     if (action === "hold") return location.assign(location.pathname);
     showTotals(data);
     $("receipt").replaceChildren();
@@ -202,6 +202,7 @@ async function finish(credentials = {}) {
     const breakdown = $("totals").cloneNode(true);
     breakdown.removeAttribute("id");
     $("receipt").append(breakdown);
+    startPayment(data);
     $("summary").showModal();
   } catch (error) {
     $("notice").textContent = error.message;
@@ -254,3 +255,79 @@ document.addEventListener("keydown", event => {
 });
 drawMenu();
 drawCart();
+
+// Keep the same key on network retries, including a second review of this order.
+const checkoutId = crypto.randomUUID();
+let review, processing = false;
+function startPayment(data) {
+  review = data;
+  $("payment").reset();
+  $("cash").value = data.total;
+  $("payment-error").textContent = "";
+  $("summary").scrollTop = 0;
+  paymentChanged();
+}
+function paise(value) {
+  if (!/^[0-9]{1,20}(?:\.[0-9]{1,2})?$/.test(value)) throw Error("Enter valid rupee amounts.");
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole + fraction.padEnd(2,"0"));
+}
+function rupees(value) {
+  return "₹" + value / 100n + "." + String(value % 100n).padStart(2,"0");
+}
+function tender() {
+  const payments = [];
+  let cash = 0n, digital = 0n;
+  const due = paise(review.total);
+  for (const mode of ["cash", "upi", "card"]) {
+    const amount = $(mode).value.trim();
+    if (!amount) continue;
+    const value = paise(amount);
+    if (value === 0n && (due || mode !== "cash")) continue;
+    if (mode === "cash") {
+      cash = value;
+      payments.push({mode, amount});
+    } else {
+      digital += value;
+      const reference = $(mode+"-ref").value.trim();
+      if (!reference) throw Error("Enter the " + mode.toUpperCase() + " reference.");
+      payments.push({mode, amount, reference});
+    }
+  }
+  if (digital > due || (digital === due && cash)) throw Error("Reduce the payment amounts.");
+  if (cash + digital < due) throw Error("Remaining " + rupees(due-cash-digital));
+  if (!payments.length) throw Error("Enter 0 cash for a zero total.");
+  $("balance").textContent = "Change due " + rupees(cash + digital - due);
+  return payments;
+}
+function paymentChanged() {
+  $("payment-error").textContent = "";
+  try {
+    tender();
+    $("pay").disabled = processing;
+  } catch (error) {
+    $("balance").textContent = error.message;
+    $("pay").disabled = true;
+  }
+}
+$("payment").oninput = paymentChanged;
+$("summary").oncancel = event => { if (processing) event.preventDefault(); };
+$("payment").onsubmit = async event => {
+  event.preventDefault();
+  if (processing) return;
+  processing = true;
+  $("payment").inert = true;
+  try {
+    const response = await fetch("pay/", {
+      method:"POST", headers:{"X-CSRFToken":csrf},
+      body:new URLSearchParams({token:review.token, payments:JSON.stringify(tender())})
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    location.replace(result.url);
+  } catch (error) {
+    $("payment-error").textContent = error.message;
+    processing = false;
+    $("payment").inert = false;
+  }
+};

@@ -53,3 +53,7 @@ main{display:block}aside{position:static;max-height:none;padding-bottom:72px}
 aside a{display:block}header span{display:none}
 #items{grid-template-columns:1fr 1fr}#items button{min-width:0}
 }
+#summary{width:min(560px,96%);max-height:94dvh}
+#payment{border-top:1px dashed #acc5bb;padding-top:16px}
+#payment-error{color:#9c3829}
+#balance{font-weight:700;font-size:18px}

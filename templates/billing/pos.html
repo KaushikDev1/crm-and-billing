@@ -36,7 +36,7 @@
   </div>
   <div id="notice" role="alert"></div>
   <div id="totals" aria-live="polite"></div>
-  <div class="bar actions"><button id="hold">Hold</button><button class="primary" id="review">Review · F4</button></div>
+  <div class="bar actions"><button id="hold">Hold</button><button class="primary" id="review">Pay · F4</button></div>
 </aside>
 </main>
 <a class="jump" href="#order" id="jump">Cart</a>
@@ -72,8 +72,19 @@
   </form>
 </dialog>
 <dialog id="summary"><h2>Order review</h2><div id="receipt"></div>
-  <p>Preview only. No payment taken or invoice issued.</p>
-  <button data-close>Back to order</button>
+  <form id="payment">
+    <h2>Payment</h2>
+    <p>Enter one amount or split across modes. UPI and card verification is simulated.</p>
+    <label>Cash received (₹)<input id="cash" inputmode="decimal" placeholder="0.00"></label>
+    <label>UPI (₹)<input id="upi" inputmode="decimal" placeholder="0.00"></label>
+    <input id="upi-ref" aria-label="UPI reference" placeholder="UPI transaction reference" maxlength="64">
+    <label>Card (₹)<input id="card" inputmode="decimal" placeholder="0.00"></label>
+    <input id="card-ref" aria-label="Card reference" placeholder="Transaction ID only, no card details" maxlength="64">
+    <p id="balance" aria-live="polite"></p>
+    <p id="payment-error" role="alert"></p>
+    <div class="bar"><button type="button" data-close>Back</button>
+      <button id="pay" class="primary">Confirm payment</button></div>
+  </form>
 </dialog>
 {% csrf_token %}
 {{ catalog|json_script:"catalog" }}
