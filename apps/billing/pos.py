@@ -18,6 +18,7 @@ from apps.accounts.throttle import reserve, window_key
 from apps.menu.models import MenuItem
 from apps.tenants.models import AuditEvent, Membership
 from .models import HeldOrder
+from .services.checkout import authorize_review
 from .services.cart import approval_needed, calculate_cart
 
 
@@ -120,6 +121,11 @@ def pos(request):
     approver = approval(request) if needed else None
     if needed and not approver:
         return error("Active manager or owner PIN required. Check credentials or retry in 5 minutes.", 403)
+    if action == "review":
+        try:
+            result["token"] = authorize_review(request, cart, quote, held, approver)
+        except ValueError as exc:
+            return error(str(exc))
     with transaction.atomic():
         if action == "hold":
             if held:
