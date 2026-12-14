@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Check pricing · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<style>
+  .pricing label {display:block;font-weight:500;margin-bottom:.35rem}
+  .pricing input:not([type=checkbox]),.pricing select {width:100%;padding:.6rem;border:1px solid #bccdc7;border-radius:.5rem;background:white}
+  .pricing .errorlist {color:#a63325}
+  .pricing dd {text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<div class="pricing">
+  <a class="text-success" href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+  <h1 class="mt-3">Check pricing</h1>
+  <p>Try up to three base menu prices. This preview does not create an order.</p>
+  {% if profile %}
+    <p>GST {% if profile.gst_enabled %}{{ profile.inclusive|yesno:"included,added at checkout" }}{% else %}off{% endif %} · Service charge {{ profile.service_charge }}%</p>
+  {% else %}<p>Ask the owner to save cafe settings first.</p>{% endif %}
+  <div class="row g-4">
+    <form method="post" class="col-lg-7">
+      {% csrf_token %}{{ rows.management_form }}{{ rows.non_form_errors }}
+      {% for row in rows %}
+        <fieldset class="bg-white rounded-4 p-3 mb-3">
+          <legend class="h6">Item {{ forloop.counter }}{% if not forloop.first %} (optional){% endif %}</legend>
+          {{ row.non_field_errors }}
+          <div class="row g-2">
+          {% for field in row %}
+            <div class="{% if forloop.first %}col-12{% else %}col-sm-4{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+          {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <fieldset class="bg-white rounded-4 p-3 mb-3">
+        <legend class="h6">Whole bill</legend>
+        {{ bill.as_p }}
+      </fieldset>
+      <button class="btn btn-success btn-lg w-100">Calculate</button>
+    </form>
+    <section class="col-lg-5" aria-live="polite">
+      <div class="bg-white rounded-4 p-4">
+        <h2 class="h4">Price breakdown</h2>
+        {% if quote %}
+          {% for row in quote.lines %}
+          <p>Item {{ forloop.counter }} · {{ row.source.quantity }} × ₹{{ row.source.unit_price }} · {{ row.rate }}% GST · ₹{{ row.tax.total }}</p>
+          {% endfor %}
+          <dl class="row">
+            <dt class="col-7">Subtotal</dt><dd class="col-5">₹{{ quote.subtotal }}</dd>
+            <dt class="col-7">Item discounts</dt><dd class="col-5">₹{{ quote.item_discount }}</dd>
+            <dt class="col-7">Bill discount</dt><dd class="col-5">₹{{ quote.bill_discount }}</dd>
+            <dt class="col-7">Service charge</dt><dd class="col-5">₹{{ quote.tax.service_charge }}</dd>
+            <dt class="col-7">Taxable value</dt><dd class="col-5">₹{{ quote.tax.taxable }}</dd>
+            <dt class="col-7">CGST</dt><dd class="col-5">₹{{ quote.tax.cgst }}</dd>
+            <dt class="col-7">SGST</dt><dd class="col-5">₹{{ quote.tax.sgst }}</dd>
+            <dt class="col-7">IGST</dt><dd class="col-5">₹{{ quote.tax.igst }}</dd>
+            <dt class="col-7">Total GST</dt><dd class="col-5">₹{{ quote.tax.total_tax }}</dd>
+            <dt class="col-7">Round-off</dt><dd class="col-5">₹{{ quote.round_off }}</dd>
+          </dl>
+          <strong class="fs-4 text-success">Grand total ₹{{ quote.grand_total }}</strong>
+        {% else %}<p>Select an item and calculate to see the GST split.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
