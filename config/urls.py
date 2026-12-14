@@ -4,12 +4,15 @@ from django.views.generic import TemplateView
 
 from django.contrib.auth import views as auth
 from apps.accounts import views
+from apps.billing.pos import pos, pos_photo
 from apps.billing.views import preview
 from apps.core.views import health
 from apps.tenants import onboarding
 from apps.tenants.views import workspace
 
 urlpatterns = [
+    path("t/<slug:tenant_slug>/pos/", pos, name="pos"),
+    path("t/<slug:tenant_slug>/pos/photo/<int:pk>/", pos_photo, name="pos_photo"),
     path("t/<slug:tenant_slug>/pricing/", preview, name="pricing"),
     path("t/<slug:tenant_slug>/menu/", include("apps.menu.urls")),
     path("signup/", onboarding.signup, name="signup"),
