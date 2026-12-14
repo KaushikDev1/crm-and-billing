@@ -17,6 +17,7 @@ INSTALLED_APPS = [
     'apps.tenants',
     'apps.menu',
     'apps.billing',
+    'apps.reports',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -128,3 +129,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="pos@localhost")
 POS_DISCOUNT_LIMIT = env.int("POS_DISCOUNT_LIMIT", default=10)
 if not 0 <= POS_DISCOUNT_LIMIT <= 100:
     raise ImproperlyConfigured("POS_DISCOUNT_LIMIT must be between 0 and 100")
+
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_PUBLISH_RETRY = False
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 5}
+EMAIL_TIMEOUT = 15

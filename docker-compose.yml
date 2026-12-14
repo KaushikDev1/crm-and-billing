@@ -11,16 +11,44 @@ services:
       test: ["CMD", "pg_isready", "-U", "pos", "-d", "pos"]
       interval: 3s
       retries: 15
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 15
   web:
+    image: crm-and-billing-web
     build: .
     env_file: .env
-    environment:
+    environment: &app_env
       USE_POSTGRES: "true"
+      CELERY_BROKER_URL: redis://redis:6379/0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)"]
+      interval: 5s
+      retries: 12
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8010:8000"
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000 --noreload"
+  worker:
+    image: crm-and-billing-web
+    env_file: .env
+    environment: *app_env
+    command: celery -A config worker --loglevel=INFO --concurrency=2
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 volumes:
+  redisdata:
   pgdata:
