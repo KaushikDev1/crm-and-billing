@@ -41,11 +41,19 @@ class TenantQuerySet(models.QuerySet):
         return super().bulk_create(objs, **kwargs)
 
 
+class ScopedTenantId(models.Value):
+    """Recheck lazy SQL when evaluated outside the originating request."""
+
+    def as_sql(self, compiler, connection):
+        check_tenant(self.value)
+        return super().as_sql(compiler, connection)
+
+
 class TenantManager(models.Manager.from_queryset(TenantQuerySet)):
     def get_queryset(self):
         qs = super().get_queryset()
         current = tenant_id()
-        return qs.none() if current is None else qs.filter(tenant_id=current)
+        return qs.none() if current is None else qs.filter(tenant_id=ScopedTenantId(current))
 
 
 class TenantRecord(models.Model):
