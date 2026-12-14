@@ -1,4 +1,4 @@
-# Cafe POS • Phase 8
+# Cafe POS • Phase 9
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -335,9 +335,46 @@ per cafe and local calendar year. It atomically saves the cashier, open shift
 if present, immutable invoice snapshot, tenders and audit event, and consumes
 the hold. A failed checkout rolls these changes back. The application rejects
 edits and deletes of finalized bills and payments through its public ORM.
-Cashiers can open their own receipts. Owners and managers can access their
+Cashiers can reprint their open shift receipts. Owners and managers can access their
 cafe's receipts. A4 output uses the bundled Vera font and INR labels. Verify
 font coverage for non-Latin business and item names before deployment.
 
 Run the full suite on both databases. The parallel checkout test in
 tests/test_checkout.py requires PostgreSQL because SQLite lacks row locks.
+
+## Phase 9 • Bill history and approvals
+
+Apply `python manage.py migrate` and restart the web process. Rebuild the web
+image for Compose. From the workspace or receipt, open **Bill history**
+(`/t/<slug>/bills/`). Use the bill number link to inspect the original sale,
+payment breakdown, adjustments, receipt and A4 PDF.
+
+- Owners and managers can view their cafe's history and export every matching
+  bill to CSV. Cashiers see only their own open shift in history. Checkout
+  without a shift still provides a direct receipt, but the sale only appears
+  in management history. Closed shift receipts require management access.
+- Search by bill number or customer phone. Filters combine by issue date,
+  cashier, payment mode and current status. Both dates include the whole
+  local day (Asia/Kolkata). Split payments match each included mode as well
+  as Split. History shows 20 bills per page, newest first. Export uses the
+  applied filters across all pages. CSV text that could be interpreted as a
+  spreadsheet formula is prefixed with an apostrophe.
+- An active manager or owner signs in, opens the bill and approves the
+  action with the confirmation checkbox and submit button. Cancellation
+  requires a reason and is available only before any refund. A cancellation
+  reduces the recorded net sale to zero and prevents further adjustments.
+- Use **Record refund** to enter a positive rupee amount with up to two
+  decimal places. The default is the full remaining balance. A note is
+  optional. Partial refunds can continue up to the original total. Reload
+  before approving again if another user has changed the bill.
+- Adjustments are permanent local records. Approval does not transfer money,
+  reverse a payment at a gateway or create a tax credit note. Reprints show
+  current status and net amount alongside the original sale. The original
+  bill and payment rows remain unchanged.
+
+Approval records retain actor, timestamp, amount and reason. Each successful
+approval writes an audit event in the same transaction. The service locks
+the bill on PostgreSQL and rejects stale revisions, including duplicate
+submissions. See apps/billing/services/history.py and tests/test_history.py.
+Use the full verification commands above to include PostgreSQL concurrency
+tests. SQLite skips the two row-locking checks.
