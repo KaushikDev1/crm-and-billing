@@ -15,6 +15,7 @@ INSTALLED_APPS = [
     'apps.accounts',
     'apps.core',
     'apps.tenants',
+    'apps.menu',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

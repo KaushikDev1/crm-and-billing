@@ -105,7 +105,7 @@ class BillingForm(forms.ModelForm):
                   "printer", "footer", "sample_menu")
         labels = {"gst_enabled": "Enable GST", "gst_rate": "Default GST rate",
                   "inclusive": "Prices include GST", "footer": "Bill footer",
-                  "sample_menu": "Request sample menu when menu setup becomes available"}
+                  "sample_menu": "Load starter menu once (20 items)"}
 
     def clean_service_charge(self):
         return self.cleaned_data["service_charge"] or 0

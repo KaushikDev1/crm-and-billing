@@ -7,6 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_safe
 
+from apps.menu.sample_v1 import load_samples
 from .context import tenant_scope
 from .forms import BillingForm, ProfileForm, SignupForm
 from .models import AuditEvent, CafeSettings, Membership, Tenant
@@ -62,6 +63,8 @@ def setup(request, step):
         elif form.cleaned_data["logo"]:
             profile.logo_png = form.cleaned_data["logo"]
         form.save()
+        if billing and profile.sample_menu:
+            load_samples(cafe)
         AuditEvent.objects.create(action="setup." + step, actor_id=request.user.pk)
         if billing:
             return redirect("workspace", cafe.slug)
