@@ -132,3 +132,33 @@ class AuditEvent(TenantRecord):
     action = models.CharField(max_length=40)
     subject_id = models.PositiveBigIntegerField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CafeSettings(TenantRecord):
+    business_name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=16)
+    address = models.TextField(max_length=500, blank=True)
+    gstin = models.CharField(max_length=15, blank=True)
+    fssai = models.CharField(max_length=14, blank=True)
+    logo_png = models.BinaryField(blank=True, default=bytes)
+    gst_enabled = models.BooleanField(default=False)
+    gst_rate = models.PositiveSmallIntegerField(
+        choices=[(rate, f"{rate}%") for rate in (0, 5, 12, 18)], default=5
+    )
+    inclusive = models.BooleanField(default=True)
+    service_charge = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    printer = models.CharField(max_length=2, default="80", choices=[
+        ("58", "58 mm thermal"), ("80", "80 mm thermal"), ("A4", "A4 PDF")
+    ])
+    footer = models.CharField(max_length=250, blank=True)
+    sample_menu = models.BooleanField(default=False)
+    complete = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant"], name="one_settings_per_cafe"),
+            models.CheckConstraint(condition=models.Q(service_charge__range=(0, 100)),
+                                   name="valid_service_charge"),
+            models.CheckConstraint(condition=models.Q(gst_enabled=False) | ~models.Q(gstin=""),
+                                   name="gst_requires_registration"),
+        ]
