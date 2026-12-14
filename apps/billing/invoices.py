@@ -20,7 +20,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .models import Bill
+from .services.history import STATUS, visible_bills, with_status
 from .services.checkout import checkout
 
 
@@ -43,10 +43,7 @@ def pay(request):
 @never_cache
 @require_safe
 def invoice(request, pk):
-    bills = Bill.objects.all()
-    if request.member.role not in ("owner", "manager"):
-        bills = bills.filter(cashier=request.user)
-    bill = get_object_or_404(bills, pk=pk)
+    bill = get_object_or_404(with_status(visible_bills(request, receipt=True)), pk=pk)
     s = bill.snapshot
     tax = s["tax"]
     totals = [
@@ -55,13 +52,16 @@ def invoice(request, pk):
         ("CGST", tax["cgst"]), ("SGST", tax["sgst"]), ("IGST", tax["igst"]),
         ("Total GST", s["gst"]), ("Round-off", s["rounding"]), ("Grand total", str(bill.total)),
     ]
+    if bill.status != "paid":
+        totals.extend([("Refunded", f"{bill.refunded:.2f}"), ("Net", f"{bill.remaining:.2f}")])
     payments = list(bill.payments.order_by("pk"))
     if request.GET.get("format") == "pdf":
         return FileResponse(invoice_pdf(bill, totals, payments), as_attachment=True,
                             filename=bill.number + ".pdf", content_type="application/pdf")
     width = request.GET.get("width", s["printer"])
     return render(request, "billing/invoice.html", dict(
-        bill=bill, s=s, totals=totals, payments=payments, width="58" if width == "58" else "80",
+        bill=bill, s=s, totals=totals, payments=payments, status=STATUS[bill.status],
+        show_detail=request.member.role in ("owner", "manager") or bill.shift_id is not None, width="58" if width == "58" else "80",
     ))
 
 
@@ -85,7 +85,7 @@ def invoice_pdf(bill, totals, payments):
     for key in ("gstin", "fssai"):
         if s[key]:
             story.append(paragraph(f"{key.upper()} {s[key]}"))
-    story.extend([Spacer(1, 12), paragraph(f"Invoice {bill.number}  /  PAID", heading),
+    story.extend([Spacer(1, 12), paragraph(f"Invoice {bill.number}  /  {STATUS[bill.status].upper()}", heading),
                   paragraph(f"{date}   |   Cashier {s['cashier']}   |   {s['mode']} {s['table']}"),
                   paragraph(f"{s['customer']} {s['customer_phone']}"), Spacer(1, 12)])
     rows = [["Item", "Qty", "Rate", "GST", "Discount", "INR"]]

@@ -4,6 +4,7 @@ from django.views.generic import TemplateView
 
 from django.contrib.auth import views as auth
 from apps.accounts import views
+from apps.billing.history import detail, history
 from apps.billing.invoices import invoice, pay
 from apps.billing.pos import pos, pos_photo
 from apps.billing.views import preview
@@ -12,6 +13,8 @@ from apps.tenants import onboarding
 from apps.tenants.views import workspace
 
 urlpatterns = [
+    path("t/<slug:tenant_slug>/bills/", history, name="bill_history"),
+    path("t/<slug:tenant_slug>/bills/<int:pk>/", detail, name="bill_detail"),
     path("t/<slug:tenant_slug>/pos/pay/", pay, name="pay"),
     path("t/<slug:tenant_slug>/invoice/<int:pk>/", invoice, name="invoice"),
     path("t/<slug:tenant_slug>/pos/", pos, name="pos"),

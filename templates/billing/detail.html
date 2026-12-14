@@ -1,0 +1,78 @@
+{% extends "billing/history_base.html" %}
+{% block ledger %}
+{% with s=bill.snapshot %}
+<div class="strip">
+  <h1>{{ bill.number }} <span class="state {{ bill.status }}">{{ status }}</span></h1>
+  <a href="{% url 'bill_history' slug %}">All bills</a>
+</div>
+<div class="strip">
+  <div>{{ bill.issued|date:"d M Y H:i T" }} · {{ s.cashier }} · {{ s.mode|title }} {{ s.table }}</div>
+  <div class="strip">
+    <a href="{% url 'invoice' slug bill.pk %}">Reprint receipt</a>
+    <a class="action" href="{% url 'invoice' slug bill.pk %}?format=pdf">Download PDF</a>
+  </div>
+</div>
+<div class="grid">
+  <section class="panel">Original total<div class="summary">₹{{ bill.total }}</div></section>
+  <section class="panel">Refunded<div class="summary">₹{{ bill.refunded|floatformat:2 }}</div></section>
+  <section class="panel">Net sale<div class="summary">₹{{ bill.remaining|floatformat:2 }}</div></section>
+</div>
+<section class="panel">
+  <h2>{{ s.customer|default:"Walk-in" }} {{ s.customer_phone }}</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>GST</th><th>Discount</th><th class="right">Total</th></tr></thead>
+      {% for line in s.lines %}
+      <tr><td>{{ line.name }} <small>{{ line.options|join:", " }}</small></td>
+        <td>{{ line.qty }}</td><td>₹{{ line.rate }}</td><td>{{ line.gst }}%</td>
+        <td>₹{{ line.discount }}</td><td class="right">₹{{ line.total }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <p class="mt-3">Service charge ₹{{ s.tax.service_charge }} · GST ₹{{ s.gst }} · Round-off ₹{{ s.rounding }}</p>
+  {% for part in bill.payments.all %}<div><strong>{{ part.mode|upper }}</strong> ₹{{ part.amount }} {{ part.reference }}</div>{% endfor %}
+</section>
+<section class="panel">
+  <h2>Approval history</h2>
+  {% for entry in entries %}
+    <p><strong>{{ entry.get_kind_display }}{% if entry.kind == "refund" %} ₹{{ entry.amount }}{% endif %}</strong>
+      · {{ entry.approver_name }} · {{ entry.created_at|date:"d M Y H:i:s T" }}<br>{{ entry.reason }}</p>
+  {% empty %}<p>No cancellations or refunds recorded.</p>{% endfor %}
+</section>
+{% if form.errors %}<div role="alert" class="panel">{{ form.errors }} <a href="{% url 'bill_detail' slug bill.pk %}">Reload bill</a></div>{% endif %}
+{% if can_cancel or can_refund %}
+<p>These approvals are permanent local records. No money is transferred.</p>
+<div class="grid">
+  {% if can_refund %}
+  <details class="panel" {% if form.kind.value == 'refund' %}open{% endif %}>
+    <summary>Record refund</summary>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="refund"><input type="hidden" name="revision" value="{{ entries|length }}">
+      <label for="amount">Amount (₹) · up to {{ bill.remaining|floatformat:2 }}</label>
+      <input type="number" id="amount" name="amount" min="0.01" step="0.01" required
+             max="{{ bill.remaining|floatformat:'2u' }}" value="{{ bill.remaining|floatformat:'2u' }}">
+      <label for="refund-reason">Refund note (optional)</label>
+      <textarea id="refund-reason" name="reason" rows="2" maxlength="300"></textarea>
+      <label><input type="checkbox" name="confirm" required> I approve this refund</label>
+      <button>Approve refund</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if can_cancel %}
+  <details class="panel" {% if form.kind.value == 'cancel' %}open{% endif %}>
+    <summary>Cancel bill</summary>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="cancel"><input type="hidden" name="revision" value="{{ entries|length }}">
+      <label for="cancel-reason">Cancellation reason</label>
+      <textarea id="cancel-reason" name="reason" rows="3" required maxlength="300"></textarea>
+      <label><input type="checkbox" name="confirm" required> I approve this cancellation</label>
+      <button class="warn">Approve cancellation</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
+{% endwith %}
+{% endblock %}

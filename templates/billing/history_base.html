@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Bill history · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<style>
+  .ledger {font:15px/1.5 system-ui,sans-serif;color:#183932;max-width:1140px;margin:auto;overflow-wrap:anywhere}
+  .ledger * {box-sizing:border-box}
+  .ledger a {color:#125b4b;text-underline-offset:3px;font-weight:600}
+  .ledger .strip {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .ledger .panel {background:white;border:1px solid #dbe5e0;border-radius:15px;padding:20px;margin:16px 0}
+  .ledger .grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+  .ledger .filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px}
+  .ledger input:not([type=checkbox]),.ledger select,.ledger textarea {width:100%;font:inherit;border:1px solid #bdcfc7;border-radius:8px;padding:9px;background:white}
+  .ledger label {font-weight:600;display:block;margin:5px 0}
+  .ledger button,.ledger a.action {cursor:pointer;background:#105e4c;color:white;padding:10px 16px;border:0;border-radius:9px;font:inherit;text-decoration:none}
+  .ledger .errorlist,.ledger .cancelled {color:#942f27}
+  .ledger button.warn {background:#942f27}
+  .ledger .state {background:#e5f5e9;padding:5px 10px;border-radius:20px;font-size:13px;font-weight:600;display:inline-block}
+  .ledger .cancelled {background:#ffede9}
+  .ledger .partial,.ledger .refunded {background:#fff0d4;color:#744316}
+  .ledger table {width:100%;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .ledger th,.ledger td {padding:13px 8px;border-bottom:1px solid #ebefed}
+  .ledger small,.ledger th {color:#536b65}
+  .ledger .right {text-align:right}
+  .ledger .scroll {overflow-x:auto}
+  .ledger h1 {font-size:1.8rem;margin:14px 0}
+  .ledger h2 {font-size:1.15rem;margin:0 0 12px}
+  .ledger .summary {font-size:1.4rem;font-weight:700}
+  .ledger summary {cursor:pointer;font-weight:650}
+  .ledger [hidden] {display:none}
+  @media(max-width:740px){
+    .ledger .results thead {display:none}
+    .ledger .results tr {display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #dae3de}
+    .ledger .results td {display:block;border:none;padding:5px 0}
+    .ledger .results td:nth-child(even){text-align:right}
+  }
+</style>
+<div class="ledger">
+  {% with slug=request.tenant.slug %}
+  <nav class="strip"><a href="{% url 'workspace' slug %}">← {{ request.tenant.name }}</a>
+    <a href="{% url 'pos' slug %}">Open POS</a></nav>
+  {% for message in messages %}<div role="status" class="panel">{{ message }}</div>{% endfor %}
+  {% block ledger %}{% endblock %}
+  {% endwith %}
+</div>
+{% endblock %}
