@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,13 +41,20 @@ class Pages(PageNumberPagination):
 
 class CafeView(APIView):
     def dispatch(self, request, cafe, **kwargs):
-        request.tenant = get_object_or_404(Tenant, slug=cafe, is_active=True)
-        with tenant_scope(request.tenant):
-            response = super().dispatch(request, **kwargs)
-            add_never_cache_headers(response)
-            return response
+        self.cafe = cafe
+        return super().dispatch(request, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        add_never_cache_headers(response)
+        return response
 
     def initial(self, request, *args, **kwargs):
+        # Use the middleware's ExitStack so tenant scope also covers rendering.
+        request.tenant = get_object_or_404(Tenant, slug=self.cafe, is_active=True)
+        request._tenant_stack.enter_context(tenant_scope(request.tenant))
+        if kwargs.get("pk", 0) >= 2**63:
+            raise NotFound()
         super().initial(request, *args, **kwargs)
         if request.method == "POST" and Subscription.objects.get().status == "expired":
             raise PermissionDenied("Subscription expired. Read-only access.")
