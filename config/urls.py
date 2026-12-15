@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
@@ -63,7 +64,7 @@ urlpatterns = [
     path("t/<slug:tenant_slug>/staff/<int:pk>/", views.change_staff, name="change_staff"),
     path("t/<slug:tenant_slug>/shift/<str:action>/", views.shift, name="shift"),
     path("t/<slug:tenant_slug>/", workspace, name="workspace"),
-    path("", TemplateView.as_view(template_name="home.html"), name="home"),
+    path("", TemplateView.as_view(template_name="home.html", extra_context={"production": settings.PRODUCTION}), name="home"),
     path("health/", health, name="health"),
     path("admin/", admin.site.urls),
 ]

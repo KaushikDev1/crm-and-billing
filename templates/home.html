@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
   <section class="mx-auto col-lg-6 bg-white shadow-sm rounded-4 p-5">
-    <p class="text-success fw-bold text-uppercase">Development</p>
+    <p class="text-success fw-bold text-uppercase">{% if production %}Restaurant billing{% else %}Development{% endif %}</p>
     <h1>Cafe POS</h1>
     <p class="text-secondary">Sign in to your cafe workspace.</p>
     <a class="btn btn-success" href="{% url "signup" %}">Register cafe</a>
     <a class="btn btn-success" href="{% url 'login' %}">Staff sign in</a>
+    {% if not production %}
     <a class="btn btn-success" href="{% url 'admin:index' %}">Open admin</a>
     <a class="btn btn-link text-success" href="{% url 'health' %}">Check health</a>
+    {% endif %}
   </section>
 {% endblock %}

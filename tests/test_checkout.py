@@ -197,3 +197,14 @@ def test_last_bill_slot(client, sale):
         assert sorted(pool.map(worker, tokens)) == [200, 400]
     with tenant_scope(Tenant.objects.get()):
         assert Bill.objects.count() == Payment.objects.count() == 1
+
+
+def test_production_cash_only(client, sale, settings):
+    settings.PRODUCTION = True
+    assert b'data-cash-only="yes"' in client.get(POS).content
+    token = review(client, sale)
+    response = pay(client, token, [dict(mode="upi", reference="mock123", amount="180")])
+    assert response.status_code == 400 and "cash" in response.json()["error"]
+    with tenant_scope(Tenant.objects.get()):
+        assert not Bill.objects.exists() and not Payment.objects.exists()
+    assert pay(client, token).status_code == 200
