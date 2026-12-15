@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     'apps.menu',
     'apps.billing',
     'apps.reports',
+    'apps.subscriptions',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -137,3 +138,4 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_PUBLISH_RETRY = False
 CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 5}
 EMAIL_TIMEOUT = 15
+RAZORPAY_MOCK = env.bool("RAZORPAY_MOCK", default=False)

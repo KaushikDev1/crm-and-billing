@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 
 from .context import check_tenant, tenant_id
 
@@ -20,9 +20,20 @@ class Tenant(models.Model):
     def __str__(self):
         return self.name
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
         self.full_clean()
-        return super().save(*args, **kwargs)
+        creating = self._state.adding
+        super().save(*args, **kwargs)
+        if creating:
+            from apps.subscriptions.models import Plan, Subscription
+            from .context import tenant_scope
+
+            with tenant_scope(self):
+                Plan.objects.get_or_create(name="Basic", defaults={
+                    "price_inr": 499, "max_staff": 5, "max_bills": 1000,
+                })
+                Subscription.objects.create()
 
 
 class TenantQuerySet(models.QuerySet):
