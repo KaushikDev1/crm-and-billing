@@ -12,7 +12,7 @@
   </section>
   {% if error %}<p role="alert" class="alert alert-danger mt-3">{{ error }}</p>{% endif %}
   <h2 class="h4 mt-4">Choose a 30-day plan</h2>
-  <p>Renewals keep your remaining time. A paid upgrade starts a new term immediately and replaces remaining days. Downgrade after expiry.</p>
+  <p>Renewals keep your remaining time. Upgrades convert remaining time at the ratio of the two plan prices. Downgrade after expiry.</p>
   <p class="alert alert-warning">{% if mock %}Razorpay simulation · No money will be charged.{% else %}Payments disabled. Only a local Razorpay simulation is available.{% endif %}</p>
   <div class="row g-3">
   {% for plan, token in plans %}

@@ -153,3 +153,47 @@ def test_concurrent_checkout(client, sale):
     assert sorted(n[-4:] for n in set(numbers)) == ["0001", "0002", "0003"]
     with tenant_scope(Tenant.objects.get()):
         assert Bill.objects.count() == Payment.objects.count() == 3
+
+
+def test_bill_quota_preserves_checkout_retries(client, sale):
+    from apps.subscriptions.models import Plan
+    from apps.subscriptions.services import bill_count
+    from django.utils import timezone
+    from datetime import timedelta
+
+    Plan.objects.filter(pk="Basic").update(max_bills=1)
+    token = review(client, sale)
+    first = pay(client, token)
+    assert first.status_code == 200
+    assert pay(client, token).json() == first.json()
+    blocked = pay(client, review(client, sale))
+    assert blocked.status_code == 400 and "limit" in blocked.json()["error"]
+    with tenant_scope(Tenant.objects.get()):
+        assert bill_count(timezone.now()) == 1
+        assert bill_count(timezone.now() + timedelta(days=32)) == 0
+        assert Payment.objects.count() == BillSequence.objects.get().last == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_last_bill_slot(client, sale):
+    from apps.subscriptions.models import Plan
+
+    if connection.vendor != "postgresql":
+        pytest.skip("Requires PostgreSQL row locking")
+    Plan.objects.filter(pk="Basic").update(max_bills=1)
+    tokens = [review(client, sale), review(client, sale)]
+    barrier = Barrier(2)
+
+    def worker(token):
+        try:
+            browser = Client()
+            browser.cookies.update(client.cookies)
+            barrier.wait(timeout=10)
+            return pay(browser, token).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(worker, tokens)) == [200, 400]
+    with tenant_scope(Tenant.objects.get()):
+        assert Bill.objects.count() == Payment.objects.count() == 1

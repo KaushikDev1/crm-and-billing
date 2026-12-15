@@ -148,3 +148,17 @@ def test_successful_tablet_switches_do_not_lock_user(client, team):
     for _ in range(6):
         assert signin(client).url == ROOT
         assert client.post(ROOT+"logout/").status_code == 302
+
+
+def test_staff_limit_includes_reactivation(client, team):
+    from apps.subscriptions.models import Plan
+
+    Plan.objects.filter(pk="Basic").update(max_staff=1)
+    client.force_login(team["owner"].user)
+    url = STAFF + str(team["cashier"].pk) + "/"
+    assert client.post(url, {"action": "disable"}).status_code == 302
+    assert client.post(url, {"action": "enable"}).status_code == 409
+    data = dict(username="newstaff", role="cashier", email="new@example.org",
+                password1=PASSWORD, password2=PASSWORD, pin=PIN)
+    assert b"Staff limit reached" in client.post(STAFF, data).content
+    assert not User.objects.filter(username="newstaff").exists()

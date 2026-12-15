@@ -67,8 +67,10 @@ def purchase(user, token, outcome):
     if staff_count() > plan.max_staff or bill_count(now) > plan.max_bills:
         raise ValueError("Current usage exceeds this plan. Choose a larger plan.")
     reference = razorpay_mock(outcome)
-    # Preserve remaining time for renewals. Switching paid tiers starts a new term.
-    base = now if sub.revision and sub.plan_id != plan.pk else max(sub.ends_at, now)
+    base = max(sub.ends_at, now)
+    if sub.status == "active" and sub.plan_id != plan.pk and plan.price_inr:
+        # Carry remaining value into the new tier using the listed rate ratio.
+        base = now + (base - now) * sub.plan.price_inr / plan.price_inr
     sub.ends_at = base + timedelta(days=30)
     sub.plan = plan
     sub.revision += 1
