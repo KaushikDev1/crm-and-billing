@@ -10,6 +10,7 @@
 <header>
   <a href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
   <span>{{ request.user.username }}</span>
+  <a id="floor" href="{% url 'tables' request.tenant.slug %}">Tables</a>
   <button id="fresh">New · F2</button>
   <button id="holds">Held ({{ holds|length }})</button>
 </header>
@@ -22,7 +23,16 @@
   <div class="bar"><h2 id="title">Current order</h2><a href="#search">Menu ↑</a></div>
   <div class="bar">
     <select id="mode" aria-label="Order type"><option value="dine">Dine-in</option><option value="takeaway">Takeaway</option><option value="table">Table</option></select>
+    {% if tables %}
+    <select hidden id="table" aria-label="Table number">
+      <option value="">Choose table</option>
+      {% for seat in tables %}
+      <option value="{{ seat.code }}" {% if seat.blocked %}disabled{% endif %}>{{ seat.code }} · {{ seat.floor }}{% if seat.taken %} · Occupied{% endif %}</option>
+      {% endfor %}
+    </select>
+    {% else %}
     <input hidden id="table" maxlength="30" placeholder="Table number" aria-label="Table number">
+    {% endif %}
     <label><input type="checkbox" id="interstate"> Inter-state</label>
   </div>
   <details><summary>Customer details</summary>

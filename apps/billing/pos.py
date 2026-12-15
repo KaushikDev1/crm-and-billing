@@ -82,8 +82,13 @@ def pos(request):
         raise PermissionDenied
     holds = HeldOrder.objects.filter(user=request.user)
     if request.method == "GET":
+        occupied = dict(HeldOrder.objects.filter(table__isnull=False).values_list("table_id", "user_id"))
+        tables = list(DiningTable.objects.all())
+        for table in tables:
+            table.taken = table.pk in occupied
+            table.blocked = table.taken and occupied[table.pk] != request.user.pk
         return render(request, "billing/pos.html", {
-            "tables": DiningTable.objects.all(),
+            "tables": tables,
             "catalog": catalog(), "holds": holds, "limit": settings.POS_DISCOUNT_LIMIT,
         })
 

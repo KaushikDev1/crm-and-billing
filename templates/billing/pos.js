@@ -195,7 +195,10 @@ async function finish(credentials = {}) {
   document.querySelector("header").inert = $("items").inert = true;
   try {
     const data = await send(action, {...reference, cart:JSON.stringify(cart()), checkout_id:checkoutId, ...credentials});
-    if (action === "hold") return location.assign(location.pathname);
+    if (action === "hold") {
+      const managed = $("mode").value === "table" && $("table").tagName === "SELECT";
+      return location.assign(managed ? $("floor").href : location.pathname);
+    }
     showTotals(data);
     $("receipt").replaceChildren();
     lines.forEach((row, i) => $("receipt").append(node("p", row.qty + " × " + label(row) + " · ₹" + data.lines[i])));
@@ -331,3 +334,18 @@ $("payment").onsubmit = async event => {
     $("payment").inert = false;
   }
 };
+
+const route = new URLSearchParams(location.search);
+if (route.has("resume")) {
+  const saved = Array.from($("saved").querySelectorAll("[data-id]"))
+    .find(button => button.dataset.id === route.get("resume"));
+  if (saved) saved.click();
+  else $("notice").textContent = "Order no longer available. Refresh Tables.";
+} else if (route.has("table")) {
+  $("mode").value = "table";
+  const option = Array.from($("table").options || [])
+    .find(row => row.value === route.get("table") && !row.disabled && row.value);
+  $("table").value = option ? option.value : "";
+  update();
+  if (!option) $("notice").textContent = "Table unavailable. Refresh Tables.";
+}
