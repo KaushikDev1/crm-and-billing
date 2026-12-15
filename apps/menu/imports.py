@@ -41,9 +41,11 @@ def import_csv(upload, actor, prices=False):
             item = MenuItem.objects.select_for_update().filter(code=code, archived=False).first()
             if not item:
                 raise ValidationError(f"Row {line} — unknown item code.")
+            previous = item.price
             item.price = checked(PriceForm(data), line).cleaned_data["price"]
             item.save(update_fields=["price"])
-            AuditEvent.objects.create(actor_id=actor, action="menu.price", subject_id=item.pk)
+            AuditEvent.objects.create(actor_id=actor, action="menu.price", subject_id=item.pk,
+                                      detail=f"INR {previous:.2f} → {item.price:.2f}")
         else:
             name = data["category"]
             group = Category.objects.filter(name__iexact=name).first()

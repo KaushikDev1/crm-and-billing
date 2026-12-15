@@ -137,6 +137,6 @@ def pos(request):
                 held = HeldOrder.objects.create(user=request.user, cart=cart)
             result["hold_id"] = held.pk
         if quote.discount:
-            AuditEvent.objects.create(action="discount." + action, actor_id=request.user.pk,
+            AuditEvent.objects.create(action="discount." + action, detail=f"INR {quote.discount:.2f}", actor_id=request.user.pk,
                                       subject_id=approver)
     return JsonResponse(result)

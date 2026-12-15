@@ -78,5 +78,6 @@ def approve(*, actor, bill_id, revision, kind, amount, reason):
     entry.bind_tenant()
     entry.full_clean()
     entry.save()
-    AuditEvent.objects.create(action="bill." + kind, actor_id=actor.pk, subject_id=bill.pk)
+    AuditEvent.objects.create(action="bill." + kind, actor_id=actor.pk, subject_id=bill.pk,
+                              detail=f"{bill.number} · INR {bill.total if kind == 'cancel' else entry.amount:.2f}")
     return entry

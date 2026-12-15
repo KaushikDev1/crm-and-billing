@@ -104,5 +104,6 @@ def checkout(request, token, payments, gateway=None):
     )
     for part in allocate(quote.grand_total, payments, gateway or MockRazorpay()):
         Payment.objects.create(bill=bill, **part)
-    AuditEvent.objects.create(action="bill.create", actor_id=request.user.pk, subject_id=bill.pk)
+    AuditEvent.objects.create(action="bill.create", actor_id=request.user.pk, subject_id=bill.pk,
+                              detail=f"{bill.number} · INR {bill.total:.2f}")
     return bill

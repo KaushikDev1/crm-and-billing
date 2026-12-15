@@ -138,11 +138,34 @@ class Shift(TenantRecord):
         ]
 
 
+class AuditQuerySet(TenantQuerySet):
+    def update(self, **kwargs):
+        raise PermissionDenied("Audit events are append-only.")
+
+    def delete(self):
+        raise PermissionDenied("Audit events are append-only.")
+
+
 class AuditEvent(TenantRecord):
+    objects = TenantManager.from_queryset(AuditQuerySet)()
+    detail = models.CharField(max_length=200, blank=True)
+
     actor_id = models.PositiveBigIntegerField(null=True)
     action = models.CharField(max_length=40)
     subject_id = models.PositiveBigIntegerField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["tenant", "-created_at", "-id"]),
+            models.Index(fields=["tenant", "action", "-created_at"]),
+        ]
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionDenied("Audit events are append-only.")
+        return super().save(**kwargs)
 
 
 class CafeSettings(TenantRecord):

@@ -158,7 +158,7 @@ class ReviewBill(CafeView):
             raise PermissionDenied("Complete this discount in POS with manager approval.")
         token = authorize_review(request, cart, quote, None, None, checkout_id=data.validated_data["checkout_id"])
         if quote.discount:
-            AuditEvent.objects.create(action="discount.review", actor_id=request.user.pk)
+            AuditEvent.objects.create(action="discount.review", detail=f"INR {quote.discount:.2f}", actor_id=request.user.pk)
         return Response(dict(token=token, total=str(quote.grand_total), gst=str(quote.tax.total_tax),
                              discount=str(quote.discount)))
 

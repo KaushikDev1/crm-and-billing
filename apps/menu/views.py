@@ -99,6 +99,7 @@ def edit(request, kind, pk=None, item_id=None):
         return redirect("menu", slug)
     if action != "save":
         raise Http404
+    previous = getattr(obj, "price", None)
     form = form_type(request.POST if request.method == "POST" else None,
                      request.FILES or None, instance=obj, initial=initial)
     if form.is_valid():
@@ -107,7 +108,7 @@ def edit(request, kind, pk=None, item_id=None):
                 form.save()
                 if pk and "price" in form.changed_data:
                     AuditEvent.objects.create(actor_id=request.user.pk, action=f"{kind}.price",
-                                              subject_id=obj.pk)
+                                              subject_id=obj.pk, detail=f"INR {previous:.2f} → {obj.price:.2f}")
         except IntegrityError:
             form.add_error(None, "Conflict with another menu change. Refresh and retry.")
         else:
