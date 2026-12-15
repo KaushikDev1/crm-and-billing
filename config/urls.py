@@ -21,7 +21,11 @@ from apps.audit import views as audit
 
 from apps.billing import tables
 
+from apps.billing import offline
+
 urlpatterns = [
+    path("t/<slug:tenant_slug>/pos/session/", offline.session),
+    path("t/<slug:tenant_slug>/pos/sync/", offline.sync, name="offline_sync"),
     path("t/<slug:tenant_slug>/tables/", tables.board, name="tables"),
     path("t/<slug:tenant_slug>/tables/new/", tables.edit, name="table_add"),
     path("t/<slug:tenant_slug>/tables/<int:pk>/", tables.edit, name="table_edit"),

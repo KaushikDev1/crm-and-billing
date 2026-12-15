@@ -143,3 +143,10 @@ class BillAdjustment(FinalRecord):
         if self.bill.tenant_id != self.tenant_id:
             raise PermissionDenied
         return super().save(**kwargs)
+
+
+class OfflineSale(FinalRecord):
+    """Durable acknowledgement for a locally queued sale, written with its bill."""
+    bill = models.OneToOneField(Bill, on_delete=models.PROTECT)
+    payload_hash = models.CharField(max_length=64)
+    device_time = models.DateTimeField()

@@ -18,6 +18,7 @@ from apps.accounts.throttle import reserve, window_key
 from apps.menu.models import MenuItem
 from apps.tenants.models import AuditEvent, Membership
 from .models import DiningTable, HeldOrder
+from .offline import device_settings
 from .services.tables import advance, assignment, lock_cafe
 from .services.checkout import authorize_review
 from .services.cart import approval_needed, calculate_cart
@@ -88,7 +89,7 @@ def pos(request):
             table.taken = table.pk in occupied
             table.blocked = table.taken and occupied[table.pk] != request.user.pk
         return render(request, "billing/pos.html", {
-            "tables": tables,
+            "tables": tables, "device": device_settings(request),
             "catalog": catalog(), "holds": holds, "limit": settings.POS_DISCOUNT_LIMIT,
         })
 
