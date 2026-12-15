@@ -3,6 +3,7 @@ import json
 from dataclasses import asdict
 from uuid import UUID, uuid4
 
+from django.conf import settings
 from django.core import signing
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -108,6 +109,9 @@ def checkout(request, token, payments, gateway=None):
         shift=Shift.objects.filter(user=request.user, closed=None).first(),
         snapshot=snapshot(profile, request.user, cart, quote, items, options, review["approver"]),
     )
+    if settings.PRODUCTION and gateway is None and isinstance(payments, list):
+        if any(isinstance(p, dict) and p.get("mode") != "cash" for p in payments):
+            raise ValueError("Only cash is available until a payment gateway is configured.")
     for part in allocate(quote.grand_total, payments, gateway or MockRazorpay()):
         Payment.objects.create(bill=bill, **part)
     AuditEvent.objects.create(action="bill.create", actor_id=request.user.pk, subject_id=bill.pk,

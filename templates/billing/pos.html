@@ -87,7 +87,7 @@
   </form>
 </dialog>
 <dialog id="summary"><h2>Order review</h2><div id="receipt"></div>
-  <form id="payment">
+  <form id="payment" data-cash-only="{{ cash_only|yesno:'yes,no' }}">
     <h2>Payment</h2>
     <p>Enter one amount or split across modes. UPI and card verification is simulated.</p>
     <label>Cash received (₹)<input id="cash" inputmode="decimal" placeholder="0.00"></label>

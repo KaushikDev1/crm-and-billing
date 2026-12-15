@@ -89,7 +89,7 @@ def pos(request):
             table.taken = table.pk in occupied
             table.blocked = table.taken and occupied[table.pk] != request.user.pk
         return render(request, "billing/pos.html", {
-            "slug": request.tenant.slug, "tables": tables, "device": device_settings(request),
+            "slug": request.tenant.slug, "cash_only": settings.PRODUCTION, "tables": tables, "device": device_settings(request),
             "catalog": catalog(), "holds": holds, "limit": settings.POS_DISCOUNT_LIMIT,
         })
 

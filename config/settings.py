@@ -71,7 +71,7 @@ if env.bool("USE_POSTGRES", default=False):
         "ENGINE": "django.db.backends.postgresql",
         "HOST": "db",
         "NAME": "pos",
-        "USER": "pos",
+        "USER": env("POSTGRES_USER", default="pos"),
         "PASSWORD": env("POSTGRES_PASSWORD"),
     }}
 else:
@@ -172,3 +172,17 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS_ONLY and env.bool("HSTS_INCLUDE_SUBDOMAIN
 SECURE_HSTS_PRELOAD = HTTPS_ONLY and env.bool("HSTS_PRELOAD", default=False)
 if SECURE_HSTS_PRELOAD and (not SECURE_HSTS_INCLUDE_SUBDOMAINS or SECURE_HSTS_SECONDS < 31536000):
     raise ImproperlyConfigured("HSTS preload requires all subdomains and at least one year.")
+
+PRODUCTION = env.bool("PRODUCTION", default=False)
+if PRODUCTION:
+    from .production import validate
+
+    validate(globals())
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_REFERRER_POLICY = "same-origin"
+    SESSION_COOKIE_NAME = "__Host-cafe_session"
+    CSRF_COOKIE_NAME = "__Host-cafe_csrf"
+    SESSION_COOKIE_AGE = 8 * 3600
+    DATABASES["default"].update(CONN_HEALTH_CHECKS=True, CONN_MAX_AGE=60)
+    CELERY_ACCEPT_CONTENT = ["json"]
+    CELERY_TASK_TIME_LIMIT = 300

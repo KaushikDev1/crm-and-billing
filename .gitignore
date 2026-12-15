@@ -11,3 +11,8 @@ __pycache__/
 htmlcov/
 staticfiles/
 media/
+
+*.pem
+*.key
+*.dump
+*.zip

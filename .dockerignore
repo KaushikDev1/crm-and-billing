@@ -12,3 +12,9 @@ htmlcov/
 staticfiles/
 media/
 .git
+*.zip
+*.pem
+*.key
+*.dump
+*.sql
+*.crt

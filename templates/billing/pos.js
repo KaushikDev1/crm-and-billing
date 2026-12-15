@@ -293,13 +293,14 @@ let checkoutId = crypto.randomUUID();
 let review, processing = false;
 function startPayment(data) {
   review = data;
+  const cashOnly = data.local || $("payment").dataset.cashOnly === "yes";
   $("pay").textContent=data.local ? "Save offline cash sale" : "Confirm payment";
   $("payment").querySelector("p").textContent=data.local ?
     "Cash only. No final invoice until the server confirms sync." :
-    "Enter one amount or split across modes. UPI and card verification is simulated.";
+    cashOnly ? "Cash payments only." : "Enter one amount or split across modes. UPI and card verification is simulated.";
   for (const field of ["upi","card","upi-ref","card-ref"]) {
-    $(field).disabled=!!data.local;
-    ($(field).closest("label") || $(field)).hidden=!!data.local;
+    $(field).disabled=!!cashOnly;
+    ($(field).closest("label") || $(field)).hidden=!!cashOnly;
   }
   $("payment").reset();
   $("cash").value = data.total;

@@ -1,3 +1,4 @@
+from django.conf import settings
 from datetime import timedelta
 
 from django.db.models import F
@@ -36,7 +37,10 @@ class LoginThrottle:
             return
         identity = request.POST.get("username") or request.POST.get("email", "")
         key = "identity:" + identity.strip().casefold()
-        if not reserve("ip:" + request.META["REMOTE_ADDR"], 60) or not reserve(key, 5):
+        ip = request.META["REMOTE_ADDR"]
+        if settings.PRODUCTION:
+            ip = request.META.get("HTTP_X_REAL_IP", ip)
+        if not reserve("ip:" + ip, 60) or not reserve(key, 5):
             return HttpResponse("Too many attempts. Retry in five minutes.", status=429)
         if name != "password_reset":
             request.login_key = key
