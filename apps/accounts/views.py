@@ -1,3 +1,4 @@
+from apps.subscriptions.services import check_capacity
 from django.contrib.auth import login, logout
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import PermissionDenied
@@ -69,12 +70,15 @@ def staff(request):
     if form.is_valid():
         try:
             with transaction.atomic():
+                check_capacity("staff")
                 user = form.save()
                 member = Membership.objects.create(
                     user=user, role=form.cleaned_data["role"],
                     pin_hash=make_password(form.cleaned_data["pin"]),
                 )
                 record("staff.add." + member.role, request.user.pk, user.pk)
+        except ValueError as exc:
+            form.add_error(None, str(exc))
         except IntegrityError:
             form.add_error(None, "Could not create this account.")
         else:
@@ -88,12 +92,18 @@ def staff(request):
 def change_staff(request, pk):
     if request.member.role != Membership.Role.OWNER:
         raise PermissionDenied
+    Tenant.objects.select_for_update().get(pk=request.tenant.pk)
     member = get_object_or_404(Membership.objects.select_for_update(), pk=pk,
                                role__in=request.member.assignable_roles)
     action = request.POST.get("action")
     if action in request.member.assignable_roles:
         member.role = action
     elif action in ("enable", "disable"):
+        if action == "enable" and not member.is_active:
+            try:
+                check_capacity("staff")
+            except ValueError as exc:
+                return HttpResponse(str(exc), status=409)
         member.is_active = action == "enable"
     else:
         return HttpResponse(status=400)

@@ -42,3 +42,12 @@ class TenantMiddleware:
             raise Http404 from None
         request.tenant = tenant
         request.member = member
+        from apps.subscriptions.models import Subscription
+        from django.http import HttpResponse
+
+        request.subscription = Subscription.objects.select_related("plan").get()
+        if (request.method not in ("GET", "HEAD", "OPTIONS")
+                and request.resolver_match.url_name not in ("logout", "subscription")
+                and request.subscription.status == "expired"):
+            return HttpResponse("Subscription expired. Read-only access. Ask the owner to renew.",
+                                status=403)

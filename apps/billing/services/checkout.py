@@ -88,6 +88,8 @@ def checkout(request, token, payments, gateway=None):
         raise ValueError("Discount approval expired. Review again.")
 
     now = timezone.now()
+    from apps.subscriptions.services import check_capacity
+    check_capacity("bill", now)
     year = timezone.localtime(now).year
     sequence, _ = BillSequence.objects.get_or_create(tenant=tenant, year=year)
     sequence.last += 1
