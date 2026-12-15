@@ -1,4 +1,4 @@
-# Cafe POS • Phase 11
+# Cafe POS • Phase 12
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -104,6 +104,7 @@ database creation permission. Coverage below 80% fails the suite.
 - apps/core/ contains database health checks.
 - apps/reports/ calculates sales and creates CSV and PDF reports, including queued PDFs.
 - apps/subscriptions/ manages tenant trials, quotas and simulated plan payments.
+- apps/api/ contains DRF endpoints, token authentication and serializers.
 - templates/ contains the Bootstrap base and landing page.
 - tests/ exercises the foundation on either database.
 
@@ -482,3 +483,77 @@ Each successful simulation creates a payment record and audit event.
 Run `python -m pytest -q tests/test_subscriptions.py tests/test_staff.py tests/test_checkout.py --no-cov`
 for focused checks. Use the full Compose suite above for concurrent writes.
 SQLite skips three PostgreSQL locking tests.
+
+## REST API v1
+
+Install the updated requirements and run `python manage.py migrate`. Rebuild
+both app containers if using Compose. Open **API access** in the cafe
+workspace after signing in with a password. Tablet PIN sessions cannot
+manage tokens. **Create token** displays a secret once. Store it securely,
+use HTTPS outside local development and send it only in the Authorization
+header. Each membership has one token valid for eight hours. Replacing or
+revoking it invalidates the old token immediately. The database stores its
+SHA-256 digest. Changing the password, PIN or role invalidates authentication.
+
+Swagger UI at `/api/docs/` uses local assets. Select **Authorize**, paste only
+the token and supply the matching cafe slug for each operation. The public
+schema at `/api/schema/` describes the endpoints. Cafe data always requires
+a bearer token, even in a browser with an active session. Swagger checkout
+requests write actual POS records. Use a demo cafe for experiments.
+
+Example for a local demo cafe in Bash, using a hidden prompt for the token.
+
+```bash
+read -rs -p "API token " CAFE_TOKEN
+printf '\n'
+BASE=http://127.0.0.1:8010/api/v1/demo
+curl -fsS -H "Authorization: Bearer $CAFE_TOKEN" "$BASE/menu/?q=Espresso"
+unset CAFE_TOKEN
+```
+
+All routes below are relative to `/api/v1/<cafe>/`. Lists return 25 records
+per page with count, next, previous and results. Monetary values use decimal
+strings in INR. Send JSON request bodies.
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET | menu/ | Search q by name or code, filter by category name and available=true or false |
+| GET | menu/{id}/ | Item with GST, variants and add-ons |
+| GET | bills/ | Filter by q, start, end, cashier ID, payment or status |
+| GET | bills/{id}/ | Invoice snapshot, payment details and adjusted totals |
+| POST | bills/review/ | Validate the cart and return totals and a signed ten-minute quote |
+| POST | bills/ | Submit the quote token and payments to the same checkout service as POS |
+| GET | reports/ | Sales totals and breakdowns for inclusive IST dates start and end, grouped by interval day, week or month |
+
+Cashiers see available items and their own open-shift bills. The payment
+response includes the immediate receipt even without an open shift.
+Owners and managers can also see unavailable items, all cafe bills and
+sales reports. Archived items are excluded. An expired subscription blocks
+checkout and new token creation. Existing tokens can still read within
+their scope and the user can revoke them.
+
+For checkout, generate a fresh UUID for each order and use the actual menu
+item ID. A review request might look like this.
+
+```json
+{"checkout_id":"3164b15c-51c6-4cdb-88c1-93b6e3c1bf47","mode":"dine","lines":[{"id":1,"qty":2}]}
+```
+
+Check the returned total before paying. Submit the returned token with
+one to three payment modes. For example, a customer paying ₹200 in cash
+on a ₹180 order receives ₹20 change.
+
+```json
+{"token":"REPLACE_WITH_REVIEW_TOKEN","payments":[{"mode":"cash","amount":"200.00"}]}
+```
+
+Retry a lost payment response with the same token and payment details.
+UPI and card require references and use simulated verification. Use the
+POS for manager-approved discounts, refunds and cancellations. Menu edits
+remain in the management UI. Invalid input returns 400, missing or invalid
+credentials 401, denied operations 403 and inaccessible records 404.
+
+```sh
+python manage.py spectacular --file /tmp/cafe-openapi.yml --validate --fail-on-warn
+python -m pytest tests/test_api.py -q --no-cov
+```
