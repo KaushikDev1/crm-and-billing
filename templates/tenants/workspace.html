@@ -13,6 +13,7 @@
     <p class="badge text-bg-success">{{ membership.get_role_display }}</p>
     {% if membership.role == "owner" and not request.session.pin_member %}<a class="btn btn-outline-success d-block mb-3" href="{% url "audit" request.tenant.slug %}">Audit log and backup</a>{% endif %}
     <a class="btn btn-success d-block mb-3" href="{% url "pos" request.tenant.slug %}">Open POS</a>
+    <a class="btn btn-outline-success d-block mb-3" href="{% url "tables" request.tenant.slug %}">Tables</a>
     <a class="btn btn-outline-success d-block mb-3" href="{% url "bill_history" request.tenant.slug %}">Bill history</a>
     {% if membership.assignable_roles %}
       <a class="btn btn-outline-success d-block mb-3" href="{% url "reports" request.tenant.slug %}">Sales dashboard</a>

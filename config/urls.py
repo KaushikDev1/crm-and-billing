@@ -19,7 +19,12 @@ from apps.api.access import access
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from apps.audit import views as audit
 
+from apps.billing import tables
+
 urlpatterns = [
+    path("t/<slug:tenant_slug>/tables/", tables.board, name="tables"),
+    path("t/<slug:tenant_slug>/tables/new/", tables.edit, name="table_add"),
+    path("t/<slug:tenant_slug>/tables/<int:pk>/", tables.edit, name="table_edit"),
     path("t/<slug:tenant_slug>/audit/", audit.dashboard, name="audit"),
     path("t/<slug:tenant_slug>/audit/backup/", audit.backup, name="cafe_backup"),
     path("api/v1/<slug:cafe>/", include("apps.api.urls")),

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Tables · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+{% url 'pos' request.tenant.slug as pos %}
+<a class="link-success" href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 my-4">
+  <div><h1 class="fw-semibold">Tables</h1>
+    <span class="text-success fw-semibold">{{ free }} available</span> · {{ occupied }} occupied
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'tables' request.tenant.slug %}">Refresh</a>
+    <a class="btn btn-outline-success" href="{{ pos }}">Open POS</a>
+    {% if manage and writable %}<a class="btn btn-success" href="{% url 'table_add' request.tenant.slug %}">+ Add table</a>{% endif %}
+  </div>
+</div>
+{% for message in messages %}<p role="alert" class="alert alert-warning">{{ message }}</p>{% endfor %}
+{% if not writable %}<p class="alert alert-warning">Subscription expired · Read only</p>
+{% elif tables %}<p class="text-secondary">Choose an available table, add items in POS and select Hold to mark it occupied.</p>{% endif %}
+{% regroup tables by floor as floors %}
+{% for floor in floors %}
+<section class="mb-5">
+  <h2 class="h4 mt-4 text-break">{{ floor.grouper }} <small class="text-secondary">· {{ floor.list|length }}</small></h2>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+    {% for table in floor.list %}
+    <div class="col">
+      <article class="card h-100 rounded-4 p-3 border-top border-4 {% if table.order %}border-warning-subtle{% else %}border-success-subtle{% endif %}">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <h3 class="h4 text-break mb-0">{{ table.code }}</h3>
+          {% if table.order %}<span class="badge text-bg-warning">Occupied</span>
+          {% else %}<span class="badge bg-success-subtle text-success-emphasis">Available</span>{% endif %}
+        </div>
+        <p class="small text-secondary mt-1">{{ table.seats }} seat{{ table.seats|pluralize }}</p>
+        {% if table.order %}
+          <p class="text-break">Order #{{ table.order.pk }} · {{ table.units }} item{{ table.units|pluralize }}<br>
+          <small>{{ table.order.user.username }} · {{ table.order.updated|date:"d M H:i" }}</small></p>
+          {% if writable %}
+            {% if table.order.user_id == request.user.pk %}
+            <a class="btn btn-dark mt-auto" href="{{ pos }}?resume={{ table.order.pk }}">Resume order</a>
+            {% elif manage %}
+            <details class="mt-auto"><summary>Take over order</summary>
+            <form method="post" action="{% url 'table_edit' request.tenant.slug table.pk %}">{% csrf_token %}
+              <input type="hidden" name="revision" value="{{ table.revision }}">
+              <button class="btn btn-outline-dark mt-2" name="action" value="takeover">Transfer to me</button>
+            </form></details>
+            {% endif %}
+          {% endif %}
+        {% elif writable %}
+          <div class="d-flex gap-2 align-items-center mt-auto">
+            <a class="btn btn-success flex-grow-1" href="{{ pos }}?table={{ table.code }}">Start order</a>
+            {% if manage %}<a class="btn btn-light" href="{% url 'table_edit' request.tenant.slug table.pk %}">Edit</a>{% endif %}
+          </div>
+        {% endif %}
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<div class="card rounded-4 p-5 text-center"><h2>No tables configured</h2>
+<p>Owners and managers can add tables by floor. Manual table entry is available in POS.</p></div>
+{% endfor %}
+{% endblock %}

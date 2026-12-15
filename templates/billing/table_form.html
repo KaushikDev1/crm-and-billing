@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Table settings{% endblock %}
+{% block content %}
+<div class="mx-auto col-lg-5">
+  <a class="link-success" href="{% url 'tables' request.tenant.slug %}">← Tables</a>
+  <h1 class="mt-4">{% if table.pk %}Edit {{ table.code }}{% else %}Add table{% endif %}</h1>
+  <form method="post" class="card p-4 rounded-4">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="btn btn-success">Save table</button>
+  </form>
+  {% if table.pk %}
+  <details class="mt-4"><summary class="text-danger">Remove table</summary>
+    <form method="post" class="mt-2">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ table.revision }}">
+      <button class="btn btn-outline-danger" name="action" value="remove">Confirm removal of {{ table.code }}</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}
