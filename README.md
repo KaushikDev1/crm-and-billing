@@ -1,4 +1,4 @@
-# Cafe POS • Phase 13
+# Cafe POS • Phase 14
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -293,8 +293,8 @@ workspace choose **Open POS** as owner, manager or cashier. The route is
   again to update that draft. A stale revision cannot overwrite newer edits.
   Discard removes a saved draft. Unheld edits are lost on page refresh.
 - **F2** starts a new cart. **F4** opens review and payment. Review does not take a
-  payment, issue an invoice or remove a hold. Table assignment here is text
-  only. Floor and occupancy management are scheduled for Phase 14.
+  payment, issue an invoice or remove a hold. See Phase 14 for table
+  assignment and occupancy rules.
 - Set POS_DISCOUNT_LIMIT in the environment (default 10, integer 0–100).
   If combined discounts exceed this percentage on any line, hold and review
   each require a fresh active manager or owner username and six-digit PIN
@@ -483,7 +483,7 @@ Each successful simulation creates a payment record and audit event.
 
 Run `python -m pytest -q tests/test_subscriptions.py tests/test_staff.py tests/test_checkout.py --no-cov`
 for focused checks. Use the full Compose suite above for concurrent writes.
-SQLite skips three PostgreSQL locking tests.
+SQLite skips four PostgreSQL locking tests.
 
 ## REST API v1
 
@@ -635,3 +635,52 @@ python -m pytest -q tests/test_audit.py tests/test_history.py tests/test_menu.py
 Run `python manage.py check --deploy` with actual deployment settings.
 Review any warnings, including HSTS scope. Run the full SQLite and PostgreSQL
 suites above for authentication, API permissions, CSRF and concurrency checks.
+
+## Phase 14 • Floor and table management
+
+Apply `python manage.py migrate` and restart the server or rebuild the
+Compose services. Open **Tables** from the workspace or the POS header.
+The board at `/t/<slug>/tables/` groups tables by floor and shows seat counts,
+available and occupied totals, active order numbers, item counts, staff and
+the last saved time. Use **Refresh** to see changes from other devices.
+
+### Set up the dining room
+
+Owners and managers can select **Add table**. Enter a floor name such as
+Main hall or Patio, a table code and 1–100 seats. Use the same floor name to
+group tables. Codes are uppercased and unique across the cafe. For example,
+use M1 and P1 when two floors both have a first table. Edit an available
+table to rename it, change seats, move floors or confirm removal. Historical
+invoices retain the code printed at checkout.
+
+A cafe without configured tables keeps manual table entry. Finish, discard
+or convert any manual table holds to dine-in before adding the first table.
+The first configured table switches POS to a dropdown. API table orders
+then require an exact configured code in the table field. Removing the last
+table restores manual entry.
+
+### Service and checkout
+
+1. Select **Start order** on an available table. Add items in POS and select
+   **Hold** to mark it occupied. Opening POS alone does not reserve a table.
+   An immediate payment without a hold is also supported.
+2. Use **Resume order** to continue your saved cart. Select **Hold** again
+   to save changes. To move a party, select another available table and
+   hold again. Unsaved changes stay in the browser until navigation.
+3. Pay to issue the receipt and free the table. A failed payment leaves the
+   saved order intact. To release a table without charging, use **Held**
+   in POS and confirm **Discard**.
+4. Other cashiers can see occupancy summaries. Only the assigned user can
+   resume the cart. An owner or manager can confirm **Take over order**
+   to transfer it to themselves. The previous user's pending review expires
+   and the transfer is recorded in the audit log.
+
+Each table can have one saved order. The server checks the table revision
+and current order again at checkout. PostgreSQL serializes competing writes
+using the cafe lock. If a table changed, refresh the board and review the
+current order. Expired subscriptions allow viewing only. The cafe backup
+includes table definitions and held order assignments.
+
+Run `python -m pytest -q tests/test_tables.py --no-cov` for focused tests.
+Use `docker compose exec -T web python -m pytest -q tests/test_tables.py --no-cov`
+to include the PostgreSQL race between two users claiming the same table.
