@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#103e35">
-<title>POS · {{ request.tenant.name }}</title>
+<title>POS · {{ request.tenant.name|default:slug }}</title>
 <style>{% include "billing/pos.css" %}</style>
 </head>
 <body>
 {% if shell %}<div id="locked-shell" hidden></div>{% endif %}
 <header>
-  <a href="{% url 'workspace' slug %}">← {{ request.tenant.name }}</a>
-  <span>{{ request.user.username }}</span>
+  <a href="{% url 'workspace' slug %}">← {{ request.tenant.name|default:slug }}</a>
+  <span id="cashier">{{ request.user.username }}</span>
   <a id="floor" href="{% url 'tables' slug %}">Tables</a>
   <button hidden id="installApp">Install</button>
   <button id="offlineBtn">Offline setup</button>
@@ -111,6 +111,7 @@
   </form>
   <p role="status" id="syncStatus"></p>
   <div id="queueList"></div>
+  <button hidden id="lockQueue">Lock and reload</button>
   <button hidden id="syncNow">Sync now</button>
   <button id="offlineClose" data-close>Close</button>
 </dialog>

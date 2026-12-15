@@ -107,14 +107,14 @@ async function syncSales() {
     const rows=await displayQueue();
     if (!rows.length || !navigator.onLine) return;
     if (rows.every(row=>conflicts.has(row.id))) { el("offlineBtn").textContent="Review · "+rows.length; return; }
-    const session=await fetch("session/",{cache:"no-store"});
+    const session=await fetch("session/",{cache:"no-store",signal:AbortSignal.timeout(15000)});
     if (!session.ok) throw Error("Sign in again with the original account, then unlock the queue.");
     const identity=await session.json();
     if (identity.member!==profile.member) throw Error("Sign in with the original cafe account.");
     const receipts=[];
     for (const sale of rows) {
       if (conflicts.has(sale.id)) continue;
-      const response=await fetch("sync/",{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":identity.csrf},
+      const response=await fetch("sync/",{method:"POST",signal:AbortSignal.timeout(30000),headers:{"Content-Type":"application/json","X-CSRFToken":identity.csrf},
         body:JSON.stringify(sale)});
       if (response.status===403 || response.status===404) throw Error("Check login, subscription and permissions.");
       if (response.status>=500) throw Error("Server unavailable. Retrying automatically.");
@@ -160,7 +160,8 @@ async function unlock(event) {
     if (saved && liveProfile && saved.device.member!==liveProfile.member)
       throw Error("This username has a different local account.");
     if (!shell) {
-      await workerReady;
+      await Promise.race([workerReady,new Promise((_,reject)=>
+        setTimeout(()=>reject(Error("Worker not ready. Reconnect and reload POS.")),15000))]);
       await candidate.save("profile",{device:liveProfile,items:liveItems},!!saved);
     }
     profile=shell?saved.device:liveProfile;
@@ -169,6 +170,8 @@ async function unlock(event) {
     el("unlockForm").hidden=true;
     el("offlineClose").hidden=false;
     el("syncNow").hidden=false;
+    el("lockQueue").hidden=false;
+    el("cashier").textContent=user;
     el("offlineInfo").textContent="Offline cash · "+user+" · "+location.pathname.split("/")[2]+
       " · valid until "+new Date(profile.until*1000).toLocaleString()+". Reconnect before closing your shift.";
     statusText("Ready. Keep this tab open for automatic sync.");
@@ -191,6 +194,9 @@ function boot() {
   el("offlineBtn").onclick=()=>dialog.showModal();
   el("unlockForm").onsubmit=unlock;
   el("syncNow").onclick=syncSales;
+  el("lockQueue").onclick=()=>{
+    if (confirm("Lock offline storage and reload? Unsaved cart edits will be lost.")) location.replace(location.pathname);
+  };
   if (shell) {
     el("offlineInfo").textContent="Offline · Enter your cafe username and device passphrase.";
     el("offlineClose").hidden=true;

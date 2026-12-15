@@ -275,6 +275,10 @@ document.addEventListener("keydown", event => {
 });
 function networkChanged() {
   $("holds").disabled=shell || !navigator.onLine;
+  if ($("summary").open && !review.local && !navigator.onLine && !processing) {
+    $("summary").close();
+    $("notice").textContent="Connection lost. Review again for offline cash billing.";
+  }
   if (lines.length && !$("summary").open) update();
 }
 addEventListener("vaultready", networkChanged);
