@@ -23,7 +23,12 @@ from apps.billing import tables
 
 from apps.billing import offline
 
+from apps.billing import pwa
+
 urlpatterns = [
+    path("t/<slug:cafe>/pos/manifest.webmanifest", pwa.manifest),
+    path("t/<slug:cafe>/pos/shell/", pwa.shell),
+    path("t/<slug:cafe>/pos/sw.js", TemplateView.as_view(template_name="billing/worker.js", content_type="application/javascript")),
     path("t/<slug:tenant_slug>/pos/session/", offline.session),
     path("t/<slug:tenant_slug>/pos/sync/", offline.sync, name="offline_sync"),
     path("t/<slug:tenant_slug>/tables/", tables.board, name="tables"),
