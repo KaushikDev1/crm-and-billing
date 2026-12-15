@@ -7,11 +7,12 @@ COPY apps/ apps/
 COPY config/ config/
 COPY templates/ templates/
 COPY manage.py .
+RUN chmod -R a+rX /app
 USER 10001:10001
 EXPOSE 8000
 CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--workers=2", "--threads=4", "--timeout=90", "--worker-tmp-dir=/tmp"]
 
 FROM runtime AS development
-COPY tests/ tests/
-COPY pytest.ini .
+COPY --chown=10001:10001 tests/ tests/
+COPY --chown=10001:10001 pytest.ini .
 ENV COVERAGE_FILE=/tmp/.coverage PYTEST_ADDOPTS="-o cache_dir=/tmp/pytest-cache"
