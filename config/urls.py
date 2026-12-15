@@ -17,7 +17,11 @@ from apps.subscriptions.views import subscription
 
 from apps.api.access import access
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from apps.audit import views as audit
+
 urlpatterns = [
+    path("t/<slug:tenant_slug>/audit/", audit.dashboard, name="audit"),
+    path("t/<slug:tenant_slug>/audit/backup/", audit.backup, name="cafe_backup"),
     path("api/v1/<slug:cafe>/", include("apps.api.urls")),
     path("t/<slug:tenant_slug>/api-access/", access, name="api_access"),
     path("api/schema/", SpectacularAPIView.as_view(authentication_classes=[]), name="schema"),

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Audit log · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<a class="link-success" href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 my-4">
+  <div><h1 class="fw-semibold">Audit log</h1><p class="text-secondary mb-0">Cafe activity · All times in IST</p></div>
+  <details class="card p-3 rounded-4" style="max-width:26rem">
+    <summary class="text-success fw-semibold">Full cafe backup</summary>
+    <p class="small mt-2">Includes customer details and staff contacts across all dates. Store the ZIP securely. Login secrets are excluded.</p>
+    <form method="post" action="{% url 'cafe_backup' request.tenant.slug %}">{% csrf_token %}
+      <button class="btn btn-success">Download backup ZIP</button>
+    </form>
+  </details>
+</div>
+<form class="card p-4 rounded-4 mb-4">
+  <div class="row g-3">
+    {% if form.non_field_errors %}<div class="text-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+    <div class="col-sm-6 col-lg-4"><div class="form-label small fw-semibold">{{ field.label_tag }}</div>{{ field }}<div class="text-danger">{{ field.errors }}</div></div>
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-3 align-items-center mt-4">
+    <button class="btn btn-success">Apply filters</button>
+    <a href="{% url 'audit' request.tenant.slug %}" class="link-secondary">Clear</a>
+    <button class="btn btn-outline-success ms-auto" name="format" value="csv">Export CSV</button>
+  </div>
+</form>
+{% if page.paginator %}
+<section class="card rounded-4 overflow-hidden">
+  <h2 class="h5 p-3 mb-0">{{ page.paginator.count }} event{{ page.paginator.count|pluralize }}</h2>
+  <div class="table-responsive">
+    <table class="table align-middle text-nowrap mb-0">
+      <thead class="table-light"><tr><th>Time</th><th>Actor</th><th>Action</th><th>Subject ID</th><th>Detail</th></tr></thead>
+      <tbody>{% for event in page %}
+        <tr><td>{{ event.created_at|date:"d M Y, H:i:s" }}</td><td>{{ event.actor }}</td>
+          <td><span class="badge {% if event.action == 'login.failed' %}text-bg-danger{% else %}bg-success-subtle text-success-emphasis{% endif %}">{{ event.action }}</span></td>
+          <td>{{ event.subject_id|default:"—" }}</td><td>{{ event.detail|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-center py-4">No matching activity.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <nav class="d-flex justify-content-between p-3">
+    {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+  </nav>
+</section>
+<p class="small text-secondary mt-3">Subject IDs refer to bills, menu entries, staff accounts or discount approvers, depending on the action.</p>
+{% endif %}
+{% endblock %}
