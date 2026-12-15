@@ -1,4 +1,4 @@
-# Cafe POS • Phase 12
+# Cafe POS • Phase 13
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -105,6 +105,7 @@ database creation permission. Coverage below 80% fails the suite.
 - apps/reports/ calculates sales and creates CSV and PDF reports, including queued PDFs.
 - apps/subscriptions/ manages tenant trials, quotas and simulated plan payments.
 - apps/api/ contains DRF endpoints, token authentication and serializers.
+- apps/audit/ provides the owner activity log, CSV export and per-cafe business archive.
 - templates/ contains the Bootstrap base and landing page.
 - tests/ exercises the foundation on either database.
 
@@ -167,8 +168,8 @@ a trusted administrator in coffee-house.
    closes any open shift. Sales will be attached when billing is implemented.
 
 The application records tenant-scoped sign-in outcomes for known active cafes,
-sign-outs, staff changes and shift transitions in AuditEvent. The audit dashboard
-is scheduled for Phase 13. Login windows are database-backed and shared across
+sign-outs, staff changes and shift transitions in AuditEvent. Owners can view the audit dashboard
+from the workspace. Login windows are database-backed and shared across
 workers. Five failed attempts per username or 60 submissions per source IP in
 five minutes trigger a 429 on the next attempt. Configure the web server to
 provide a reliable REMOTE_ADDR behind proxies.
@@ -557,3 +558,80 @@ credentials 401, denied operations 403 and inaccessible records 404.
 python manage.py spectacular --file /tmp/cafe-openapi.yml --validate --fail-on-warn
 python -m pytest tests/test_api.py -q --no-cov
 ```
+
+## Phase 13 • Audit and backup
+
+Apply `python manage.py migrate` before starting the upgraded app. Rebuild the
+Compose services if using Docker. Sign in with the owner's password, then
+choose **Audit log and backup** or visit `/t/<slug>/audit/`. PIN sessions,
+cashiers and managers cannot open this page or download its files.
+
+The newest 25 events appear first. Filter by inclusive IST dates, action,
+actor, subject ID or detail text. **Export CSV** applies the filters to all
+matching pages. The actor is the current username for a cafe membership,
+with a user ID fallback. System events and unidentified login failures have
+no actor. A subject can be a bill, menu entry, staff user or discount approver.
+
+The log includes authentication, staff, shifts, setup, price changes,
+discount approvals, issued bills, cancellations, refunds, token management,
+subscription simulations and backup creation. New price events show the old
+and new prices. New billing events show amounts. Earlier events keep their
+original fields. The application rejects edits and deletions via the scoped
+ORM. Administrators with direct database access can still modify the database.
+
+### Business archive
+
+Choose **Full cafe backup** and **Download backup ZIP**. This CSRF-protected
+download remains available on an expired plan. Filters do not limit the ZIP.
+A trusted operator can also create an archive from the server. Replace demo
+with the desired slug and choose a fresh filename in a private directory.
+
+```sh
+python manage.py backup_cafe demo ./demo-backup.zip
+python -m zipfile -t ./demo-backup.zip
+```
+
+The command creates a mode 0600 file on POSIX and refuses to overwrite files.
+Keep backups outside the repository and public web directories. Archives are
+unencrypted and include customer contact information, staff names and emails,
+payment references and report PDFs. Encrypt them before storage or transfer.
+
+The ZIP contains UTF-8 JSON Lines files and a versioned manifest with row
+counts and SHA-256 checksums. Validate each uncompressed file against its
+manifest entry before using it. These checks detect corruption, but do not
+authenticate the archive. Binary fields use a base64 object. Decimal amounts
+are strings. Original record IDs preserve relationships across files.
+
+The snapshot includes cafe settings, staff memberships, shifts, catalog and
+options, held carts, invoice sequences, bills, payments, adjustments, activity,
+subscriptions, referenced plans and stored reports. It excludes passwords,
+PIN hashes, API tokens, sessions and global login counters. Successful archive
+creation adds a backup event after the snapshot. PostgreSQL uses repeatable
+read for standalone exports. Allow temporary disk space for the ZIP.
+
+This is a portable business data export. There is no automatic restore or
+scheduled backup. Keep separate database backups for full system recovery.
+
+### HTTPS settings and verification
+
+Local HTTP development uses HTTPS_ONLY=False. On a server that receives HTTPS
+directly, configure the real ALLOWED_HOSTS, a private SECRET_KEY, DEBUG=False
+and HTTPS_ONLY=True for secure cookies, HTTP redirects and one hour of HSTS.
+With a TLS proxy, ensure Django can reliably identify HTTPS requests before
+enabling redirects. The local Compose HTTP health check is for development.
+
+HSTS_INCLUDE_SUBDOMAINS and HSTS_PRELOAD default to false. Enable them only
+after confirming every subdomain supports HTTPS and reviewing the long-term
+commitment. Preload requires HSTS_SECONDS of at least 31536000 and subdomain
+coverage. Setting the header does not submit a domain for browser preloading.
+
+```sh
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --check
+python -m pytest -q tests/test_audit.py tests/test_history.py tests/test_menu.py --no-cov
+```
+
+Run `python manage.py check --deploy` with actual deployment settings.
+Review any warnings, including HSTS scope. Run the full SQLite and PostgreSQL
+suites above for authentication, API permissions, CSRF and concurrency checks.
