@@ -135,6 +135,7 @@ def test_csv(client, cafe):
     assert send_csv(client, new, "prices/").url == ROOT
     assert MenuItem.objects.get().price == 99
     assert AuditEvent.objects.get().action == "menu.price"
+    assert AuditEvent.objects.get().detail == "INR 160.00 → 99.00"
 
 
 @pytest.mark.parametrize("content", [b"wrong", b"\xff", b"code,price\n"])

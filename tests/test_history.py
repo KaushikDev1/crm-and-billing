@@ -198,3 +198,17 @@ def test_single_full_refund(client, sale):
     assert post(client, sale, amount="180").status_code == 302
     assert export(client, status="refunded")[0]["Refunded INR"] == "180.00"
     assert not export(client, status="partial")
+
+
+def test_backup_after_adjustment(client, sale):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    post(client, sale, amount="50")
+    client.force_login(User.objects.get(username="owner"))
+    response = client.post("/t/cup/audit/backup/")
+    archive = ZipFile(BytesIO(b"".join(response.streaming_content)))
+    assert json.loads(archive.read("bill.jsonl"))["number"] == sale.number
+    assert json.loads(archive.read("billadjustment.jsonl"))["amount"] == "50.00"
+    assert len(archive.read("payment.jsonl").splitlines()) == 2
+    assert b"INR 50.00" in archive.read("auditevent.jsonl")
