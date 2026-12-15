@@ -1,4 +1,4 @@
-# Cafe POS • Phase 10
+# Cafe POS • Phase 11
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -103,6 +103,7 @@ database creation permission. Coverage below 80% fails the suite.
 - apps/accounts/ defines the custom user, admin registration and migrations.
 - apps/core/ contains database health checks.
 - apps/reports/ calculates sales and creates CSV and PDF reports, including queued PDFs.
+- apps/subscriptions/ manages tenant trials, quotas and simulated plan payments.
 - templates/ contains the Bootstrap base and landing page.
 - tests/ exercises the foundation on either database.
 
@@ -378,7 +379,7 @@ approval writes an audit event in the same transaction. The service locks
 the bill on PostgreSQL and rejects stale revisions, including duplicate
 submissions. See apps/billing/services/history.py and tests/test_history.py.
 Use the full verification commands above to include PostgreSQL concurrency
-tests. SQLite skips the two row-locking checks.
+tests. SQLite skips the PostgreSQL row-locking checks.
 
 ## Sales dashboard and reports
 
@@ -439,3 +440,45 @@ Run `python -m pytest tests/test_reports.py --no-cov` for focused checks.
 The dashboard uses bundled Chart.js 4.5.1 and Bootstrap 5.3.3 with their MIT
 licenses in the corresponding app's static/vendor directory. When updating
 either file, update its template integrity hash and rerun the asset test.
+
+## Subscription and billing
+
+Run `python manage.py migrate` before serving the application. Existing cafes
+start a 14-day Basic trial at migration. New cafes start at creation. Owners
+open **Manage subscription** from the workspace at `/t/<slug>/subscription/`.
+The page shows the expiry in IST, current usage and ten recent payments.
+
+| Default plan | INR per 30 days | Active staff | Bills per calendar month |
+| --- | ---: | ---: | ---: |
+| Basic | 499 | 5 | 1,000 |
+| Pro | 999 | 20 | 5,000 |
+
+These sample prices and limits live in the global Plan table. Changing a plan
+affects every cafe on it. Staff limits count enabled managers and cashiers,
+including reactivations. Bills count once by issue date in Asia/Kolkata,
+including cancelled and refunded invoices. Replaying a successful checkout
+does not consume another slot. Renewing does not reset usage. PostgreSQL
+serializes competing writes for the last slot using the cafe row.
+
+After expiry the workspace allows reading, direct downloads, sign-out and
+owner renewal. Other cafe writes, including queued exports, return HTTP 403.
+An expired cafe must select a plan that accommodates existing usage.
+
+### Local Razorpay simulation
+
+The default `RAZORPAY_MOCK=False` disables checkout for subscriptions.
+For development only, set `RAZORPAY_MOCK=True` in .env and restart the app
+or recreate the Compose web container. Enabling this allows owners to grant
+paid access without transferring money. No live gateway is connected.
+
+Choose **Simulate failure** to check that the term stays unchanged, or
+simulate a successful payment. The server checks the signed offer, owner,
+cafe, current revision and plan terms. Offers expire after 15 minutes.
+A successful payment adds 30 days to the trial or remaining same-plan term.
+Expired plans restart from payment time. Paid upgrades convert remaining
+time at the listed price ratio. Paid downgrades wait until expiry.
+Each successful simulation creates a payment record and audit event.
+
+Run `python -m pytest -q tests/test_subscriptions.py tests/test_staff.py tests/test_checkout.py --no-cov`
+for focused checks. Use the full Compose suite above for concurrent writes.
+SQLite skips three PostgreSQL locking tests.
