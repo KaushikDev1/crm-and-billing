@@ -1,7 +1,7 @@
-# Cafe POS • Phase 15
+# Cafe POS • Phase 16
 
 Cafe owners can register and configure their own workspace. Menu management and
-demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
+demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only in the local stack. See [Phase 16](#phase-16--release-checklist) for the separate HTTPS stack and launch limitations.
 
 ## Owner onboarding
 
@@ -750,3 +750,117 @@ python -m pytest -q tests/test_offline.py --no-cov
 python manage.py shell < scripts/check_offline_prices.py
 python manage.py shell < scripts/check_offline_browser.py
 ```
+
+## Phase 16 • Release checklist
+
+The default Compose file is local development. Use the separate
+`compose.production.yml` project for an HTTPS rehearsal. It starts with its
+own PostgreSQL and Redis volumes. It does not copy the development database.
+The Gunicorn image includes application code and static assets. Only the
+NGINX TLS endpoint publishes a host port. Gunicorn and Celery use an
+unprivileged account and read-only root filesystems. The migration service
+must succeed before the web service starts.
+
+**Launch limits.** The production profile accepts cash only. Live card,
+UPI and SaaS payment collection are not connected. Mock subscription
+activation is disabled. Arrange legitimate plan provisioning before trials
+expire. Configure SMTP and verify delivery to a controlled inbox before
+offering password reset or emailed reports. Complete tax, receipt, backup
+retention and privacy reviews for the actual business. Test device storage,
+printer output, expected traffic and recovery on the target infrastructure.
+
+### Configure an isolated release
+
+Use Docker Compose v2, a private host and a domain with a valid TLS
+certificate. From the repository root, create a private environment file
+once. Keep the environment, database dumps and private keys outside Git.
+
+```sh
+umask 077
+test -e .env.production || cp deploy/production.example .env.production
+openssl rand -hex 48
+```
+
+Generate **three different** random values with the last command for
+POS_SECRET, DB_ADMIN_PASSWORD and APP_PASSWORD. Store them in the private
+file and in your secret manager. Set POS_HOST to one hostname without a
+scheme or port. Set TLS_CERT and TLS_KEY to absolute paths for the PEM
+full chain and key. Set the SMTP host, STARTTLS port, credentials and sender.
+Protect Docker daemon access since admins can read container environment
+variables. The DB initialization script creates cafe_app only on first boot.
+Rotate existing passwords in PostgreSQL and the environment together.
+
+BIND_IP defaults to 127.0.0.1 and TLS_PORT to 8443. Use a designated host
+interface and port 443 only when ready for external traffic. Point DNS to
+that interface and restrict inbound access to the intended TLS endpoint.
+Supply certificates and manage renewals on the host. Recreate the edge
+container after replacing mounted certificate files. NGINX overwrites
+forwarded scheme and client IP headers. Keep Gunicorn private. If another
+proxy is introduced, review trusted IP handling and rate limits first.
+
+```sh
+release_compose() {
+  docker compose --env-file .env.production -f compose.production.yml "$@"
+}
+release_compose config -q
+release_compose build migrate
+release_compose up -d --no-build
+release_compose ps -a
+release_compose logs --tail=30 migrate web worker
+release_compose exec -T web python manage.py migrate --check
+release_compose exec -T web python manage.py check --deploy
+release_compose exec -T worker celery -A config inspect ping
+```
+
+For a private package issuer, the equivalent manual build uses
+`docker build --target runtime --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t cafe-pos:release .`.
+Keep a versioned POS_IMAGE tag for each release and record its digest.
+With a custom POS_IMAGE, pass that tag to the manual build as well.
+
+The expected migrate exit code is zero. Default HSTS scope leaves W005
+and W021 for operator review. See the HTTPS section above before opting in
+to subdomains or preload. Run the following from a trusted client, replacing
+the example origin with the configured host and port. For a private staging
+CA append `--ca /path/to/ca.pem`.
+
+```sh
+python scripts/verify_release.py https://pos.example.org
+```
+
+Run the full SQLite and PostgreSQL suites using the development environment
+before releasing. Include the offline browser and price checks above.
+Validate the schema with `python manage.py spectacular --file /tmp/pos-schema.yml --validate --fail-on-warn`.
+In staging, exercise signup, cash checkout, invoice PDF, audit export and a
+background report. Confirm the secure session and CSRF cookies in the browser.
+
+### Backup, restore rehearsal and rollback
+
+Before upgrades retain the previous image, environment and certificate
+configuration. Pause new writes and drain running jobs during incompatible
+schema changes. Keep encrypted PostgreSQL dumps in access-controlled storage
+off the host. Protect Redis volumes and reconcile pending report jobs after
+recovery. A tenant ZIP alone cannot recover authentication or platform data.
+
+```sh
+umask 077
+dump=$(mktemp /tmp/cafe-pos.XXXXXXXX)
+release_compose exec -T db pg_dump -U postgres -Fc pos > "$dump"
+release_compose exec -T db pg_restore --list < "$dump" > /dev/null
+```
+
+Test the following on an isolated recovery stack with a fresh database name.
+The target stack must already have the cafe_app role. Never overwrite the
+active database during a rehearsal.
+
+```sh
+release_compose exec -T db createdb -U postgres -O cafe_app recovery_check
+release_compose exec -T db pg_restore -U postgres --role=cafe_app --no-owner --no-acl --exit-on-error -d recovery_check < "$dump"
+release_compose exec -T db psql -U cafe_app -d recovery_check -c 'SELECT count(*), sum(total) FROM billing_bill'
+```
+
+Compare invoices, tenders, refunds, users and audit totals with the source
+at snapshot time. Roll back to the prior image only if the schema is
+compatible. Otherwise restore the matching snapshot on an isolated stack,
+reconcile later transactions and verify health before switching traffic.
+Retain the original volumes until recovery is confirmed. Schedule monitoring
+for failed jobs, HTTP errors, free disk, certificate expiry and backup age.
