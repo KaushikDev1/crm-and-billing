@@ -13,7 +13,10 @@ from apps.core.views import health
 from apps.tenants import onboarding
 from apps.tenants.views import workspace
 
+from apps.subscriptions.views import subscription
+
 urlpatterns = [
+    path("t/<slug:tenant_slug>/subscription/", subscription, name="subscription"),
     path("t/<slug:tenant_slug>/reports/", dashboard, name="reports"),
     path("t/<slug:tenant_slug>/reports/<int:pk>/pdf/", job_pdf, name="report_pdf"),
     path("t/<slug:tenant_slug>/bills/", history, name="bill_history"),

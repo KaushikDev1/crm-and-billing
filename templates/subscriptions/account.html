@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Subscription · {{ request.tenant.name }}{% endblock %}
+{% block content %}
+<div class="mx-auto col-lg-9">
+  <a class="link-success" href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+  <h1 class="mt-4 mb-3">Subscription</h1>
+  <section class="bg-success text-white p-4 rounded-4">
+    <h2>{{ sub.plan_id }} · {{ sub.status|title }}</h2>
+    <p>{% if sub.status == 'expired' %}Read-only since{% else %}Access until{% endif %} {{ sub.ends_at|date:"j M Y, H:i" }} IST</p>
+    <strong>{{ staff }} / {{ sub.plan.max_staff }}</strong> active staff ·
+    <strong>{{ bills }} / {{ sub.plan.max_bills }}</strong> bills this month
+  </section>
+  {% if error %}<p role="alert" class="alert alert-danger mt-3">{{ error }}</p>{% endif %}
+  <h2 class="h4 mt-4">Choose a 30-day plan</h2>
+  <p>Renewals keep your remaining time. A paid upgrade starts a new term immediately and replaces remaining days. Downgrade after expiry.</p>
+  <p class="alert alert-warning">{% if mock %}Razorpay simulation · No money will be charged.{% else %}Payments disabled. Only a local Razorpay simulation is available.{% endif %}</p>
+  <div class="row g-3">
+  {% for plan, token in plans %}
+    <section class="col-md-6"><div class="card rounded-4 p-4">
+      <h3>{{ plan.name }} · ₹{{ plan.price_inr }}</h3>
+      <p>{{ plan.max_staff }} staff · {{ plan.max_bills }} bills per calendar month</p>
+      {% if mock %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="offer" value="{{ token }}">
+        <button class="btn btn-success" name="outcome" value="success">Simulate {{ plan.name }} payment</button>
+        <button class="btn btn-link link-secondary" name="outcome" value="fail">Simulate failure</button>
+      </form>
+      {% endif %}
+    </div></section>
+  {% endfor %}
+  </div>
+  <h2 class="h4 mt-4">Recent simulated payments</h2>
+  {% for payment in payments %}
+    <p class="border-bottom pb-2 text-break">{{ payment.created }} · {{ payment.plan_id }} · ₹{{ payment.amount_inr }}<br><small>{{ payment.reference }}</small></p>
+  {% empty %}<p>No payments yet.</p>{% endfor %}
+</div>
+{% endblock %}
