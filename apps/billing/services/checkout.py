@@ -21,9 +21,11 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True).encode()).hexdigest()
 
 
-def authorize_review(request, cart, quote, held, approver):
+def authorize_review(request, cart, quote, held, approver, *, checkout_id=None):
     try:
-        key = UUID(request.POST.get("checkout_id", "")) if request.POST.get("checkout_id") else uuid4()
+        key = checkout_id
+        if key is None:
+            key = UUID(request.POST["checkout_id"]) if request.POST.get("checkout_id") else uuid4()
     except ValueError as exc:
         raise ValueError("Invalid checkout identifier.") from exc
     payload = dict(key=str(key), user=request.user.pk, tenant=request.tenant.pk, cart=cart,

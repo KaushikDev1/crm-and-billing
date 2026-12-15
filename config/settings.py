@@ -152,6 +152,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {"DiscountKind": ["fixed", "percent"]},
     "TITLE": "Cafe POS API", "VERSION": "1.0", "SERVE_INCLUDE_SCHEMA": False,
     "DESCRIPTION": "Generate a token under API access in your cafe workspace. Use the same cafe slug.",
     "SWAGGER_UI_DIST": "SIDECAR", "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
