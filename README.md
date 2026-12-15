@@ -864,3 +864,24 @@ compatible. Otherwise restore the matching snapshot on an isolated stack,
 reconcile later transactions and verify health before switching traffic.
 Retain the original volumes until recovery is confirmed. Schedule monitoring
 for failed jobs, HTTP errors, free disk, certificate expiry and backup age.
+
+## Supabase PostgreSQL
+
+Use a fresh project and a dedicated database login with permission to create
+its own schema. In the SQL editor run deploy/supabase.sql as that login.
+Keep cafe_pos out of the Data API exposed schemas. Use Connect → Session
+pooler (5432), with that role's username including the project suffix and
+a percent-encoded password. Store the URI only in SUPABASE_DB_URL in a
+private .env or runtime secret. TLS is required. Keep DEBUG=False.
+
+For a shell deployment export USE_SUPABASE=true for migrations, web and
+worker. Run python manage.py migrate --plan, then python manage.py migrate
+and python manage.py migrate --check. Check current_schema() is cafe_pos.
+Use USE_SUPABASE=false for local tests. Never run pytest on the hosted DB.
+
+For Compose use a fresh project name and add -f compose.supabase.yml after
+-f compose.production.yml on each release command (Compose 2.24.4+).
+Keep the base file's required variables populated with independent random
+values for the unused local passwords. The override excludes the local DB.
+Use the hosted database's backups and rehearse restoring them separately.
+This creates empty tables. Existing data requires a separate transfer.

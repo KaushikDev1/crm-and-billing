@@ -1,0 +1,13 @@
+x-database: &database
+  USE_SUPABASE: "true"
+  SUPABASE_DB_URL: ${SUPABASE_DB_URL:?Set the session pooler URI}
+services:
+  db:
+    profiles: [local-only]
+  migrate:
+    environment: *database
+    depends_on: !reset {}
+  web:
+    environment: *database
+  worker:
+    environment: *database

@@ -66,7 +66,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Compose supplies separate credentials so passwords need no URL escaping.
-if env.bool("USE_POSTGRES", default=False):
+if env.bool("USE_SUPABASE", default=False):
+    from django.db.backends.signals import connection_created
+    from .supabase import database, select_private_schema
+
+    DATABASES = database(env("SUPABASE_DB_URL"))
+    connection_created.connect(select_private_schema)
+elif env.bool("USE_POSTGRES", default=False):
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",
         "HOST": "db",
