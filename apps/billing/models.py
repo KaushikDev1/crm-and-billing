@@ -5,7 +5,23 @@ from django.core.exceptions import PermissionDenied
 from apps.tenants.models import TenantRecord, TenantManager, TenantQuerySet
 
 
+class DiningTable(TenantRecord):
+    floor = models.CharField(max_length=40)
+    code = models.SlugField(max_length=30)
+    seats = models.PositiveSmallIntegerField()
+    revision = models.PositiveBigIntegerField(default=1)
+
+    class Meta:
+        ordering = ["floor", "code"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "code"], name="dining_code_per_cafe"),
+            models.CheckConstraint(condition=models.Q(seats__range=(1, 100)), name="dining_capacity"),
+        ]
+
+
 class HeldOrder(TenantRecord):
+    table = models.OneToOneField(DiningTable, null=True, blank=True, on_delete=models.PROTECT,
+                                 related_name="active_order")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     cart = models.JSONField()
     revision = models.PositiveIntegerField(default=1)

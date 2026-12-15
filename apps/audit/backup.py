@@ -8,7 +8,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.billing.models import Bill, BillAdjustment, BillSequence, HeldOrder, Payment
+from apps.billing.models import Bill, BillAdjustment, BillSequence, DiningTable, HeldOrder, Payment
 from apps.menu.models import Category, ItemOption, MenuItem, SampleLoad
 from apps.reports.models import ReportExport
 from apps.subscriptions.models import Plan, Subscription, SubscriptionPayment
@@ -26,7 +26,7 @@ def tables(cafe):
     plans.update(SubscriptionPayment.objects.values_list("plan_id", flat=True))
     yield "plans", Plan.objects.filter(pk__in=plans).values()
     for model in (CafeSettings, Shift, Category, MenuItem, ItemOption, SampleLoad,
-                  HeldOrder, BillSequence, Bill, Payment, BillAdjustment, AuditEvent,
+                  DiningTable, HeldOrder, BillSequence, Bill, Payment, BillAdjustment, AuditEvent,
                   Subscription, SubscriptionPayment, ReportExport):
         yield model._meta.model_name, model.objects.values()
 
