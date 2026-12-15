@@ -10,7 +10,7 @@ COPY manage.py .
 RUN chmod -R a+rX /app
 USER 10001:10001
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--workers=2", "--threads=4", "--timeout=90", "--worker-tmp-dir=/tmp"]
+CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--workers=2", "--threads=4", "--timeout=90", "--worker-tmp-dir=/tmp", "--no-control-socket"]
 
 FROM runtime AS development
 COPY --chown=10001:10001 tests/ tests/
