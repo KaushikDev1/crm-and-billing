@@ -1,4 +1,4 @@
-# Cafe POS • Phase 14
+# Cafe POS • Phase 15
 
 Cafe owners can register and configure their own workspace. Menu management and
 demo accounts are available. POS supports local payments and invoices with simulated digital verification. Use development data only.
@@ -483,7 +483,7 @@ Each successful simulation creates a payment record and audit event.
 
 Run `python -m pytest -q tests/test_subscriptions.py tests/test_staff.py tests/test_checkout.py --no-cov`
 for focused checks. Use the full Compose suite above for concurrent writes.
-SQLite skips four PostgreSQL locking tests.
+SQLite skips five PostgreSQL locking tests.
 
 ## REST API v1
 
@@ -684,3 +684,69 @@ includes table definitions and held order assignments.
 Run `python -m pytest -q tests/test_tables.py --no-cov` for focused tests.
 Use `docker compose exec -T web python -m pytest -q tests/test_tables.py --no-cov`
 to include the PostgreSQL race between two users claiming the same table.
+
+## Phase 15 • Offline cash billing
+
+Install the updated app, run `python manage.py migrate` and restart the
+server. Rebuild containers for Compose. Use HTTPS or localhost with a
+modern browser that supports service workers, Web Crypto and IndexedDB.
+
+1. Sign in to the cafe, open your shift if applicable and open POS while
+   online. Use **Offline setup** on a trusted device. Enter a separate,
+   strong device passphrase of at least 12 characters. Save it privately.
+   Use **Install** where offered or the browser's install menu. Prepare
+   again inside the installed app if it has separate browser storage.
+2. Go offline and choose dine-in or takeaway. Add menu items and review.
+   **Save offline cash sale** records the cash amount and change on this
+   device. The local reference is provisional. An invoice number is assigned
+   only when the server accepts the order. Check the queue before taking
+   another payment. A cart that has not been confirmed is not saved.
+3. If reloading offline, reopen the same cafe POS URL, enter your username
+   and unlock with the device passphrase. Offline access lasts up to eight
+   hours from the last online preparation and ends by subscription expiry.
+   Refresh online after any shift, menu or tax changes.
+4. Keep the unlocked tab open. Sync runs on reconnect, on unlock and every
+   30 seconds, or press **Sync now**. A closed app does not run background
+   sync. If login expired, sign in to the same cafe and account, reopen
+   POS and unlock again. Check the queue and bill history before closing
+   the shift. Use **Lock and reload** before handing over the device.
+5. If a price, tax, shift, quota or availability check fails, compare the
+   saved order to the current menu and bill history. Resolve the cause and
+   select **Retry this sale**. Use **Mark manually reconciled** only after
+   accounting for the payment separately. This removes the local record.
+   Never repeat a payment merely because the connection dropped.
+
+Cash only is supported offline. Managed tables, saved holds, manager PIN
+approvals, UPI, card and split payments need the online POS. If connectivity
+drops during an online payment, verify its outcome before starting another
+order. A stale menu can produce a conflict even when cash has been taken.
+
+The worker caches only the generic POS shell for that cafe URL. The menu,
+pricing profile and queued orders are stored in IndexedDB under the cafe
+path and username, encrypted with AES-GCM and a PBKDF2-derived key. The
+device passphrase is never sent to the server. Lost passphrases, clearing
+site data, private browsing, storage eviction or losing the device can
+permanently lose unsynced sales. Server backups cover accepted orders only.
+
+Each sale has a client UUID. Sync checks the active membership, signed device
+scope, shift, subscription, current server quote and payment. PostgreSQL
+serializes checkout per cafe. A matching replay returns the existing bill,
+even if the menu later changes. A changed payload with the same UUID is
+rejected. The bill and OfflineSale acknowledgement commit together. Device
+time is stored separately. Tax reporting, invoice numbering and quota usage
+use the server issue date. Device clocks are not a trusted source of time.
+
+### Offline checks
+
+Run the full suites above, including the PostgreSQL concurrent retry test.
+For optional JavaScript parity checks install Node.js. For the browser check
+install Playwright and Chromium in a development environment. CHROMIUM can
+point to a system Chromium binary and PLAYWRIGHT_PYTHON can select a separate
+Python environment with Playwright installed. The browser script creates a
+temporary SQLite database and local test server.
+
+```sh
+python -m pytest -q tests/test_offline.py --no-cov
+python manage.py shell < scripts/check_offline_prices.py
+python manage.py shell < scripts/check_offline_browser.py
+```
