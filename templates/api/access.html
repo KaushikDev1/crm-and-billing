@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}API access{% endblock %}
+{% block content %}
+<section class="mx-auto col-lg-7 bg-white rounded-4 shadow-sm p-4">
+  <a class="link-success" href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+  <h1 class="mt-4">API access</h1>
+  <p>Connect as {{ request.user.username }} with {{ request.member.get_role_display }} permissions.
+  Tokens last eight hours. Creating a new token revokes the previous one for this cafe.</p>
+  {% if raw %}<div class="alert alert-warning">Save this token now. It appears only once.
+    <code class="d-block text-break user-select-all mt-2">{{ raw }}</code></div>{% endif %}
+  {% if token %}<p>Valid until {{ token.expires|date:"j M Y, H:i" }} IST</p>{% endif %}
+  <form method="post" class="d-flex flex-wrap gap-2">{% csrf_token %}
+    {% if request.subscription.status != "expired" %}
+    <button name="action" value="issue" class="btn btn-success">{% if token %}Replace{% else %}Create{% endif %} token</button>
+    {% endif %}
+    {% if token %}<button name="action" value="revoke" class="btn btn-outline-danger">Revoke token</button>{% endif %}
+  </form>
+  <hr><p>Open Swagger, select Authorize and enter the token. Use cafe slug <code>{{ request.tenant.slug }}</code>.</p>
+  <a class="btn btn-outline-success" href="{% url 'swagger' %}">Open Swagger</a>
+  <a class="ms-2" href="{% url 'schema' %}">OpenAPI schema</a>
+</section>
+{% endblock %}

@@ -48,6 +48,7 @@ class TenantMiddleware:
         request.subscription = Subscription.objects.select_related("plan").get()
         if (request.method not in ("GET", "HEAD", "OPTIONS")
                 and request.resolver_match.url_name not in ("logout", "subscription")
+                and not (request.resolver_match.url_name == "api_access" and request.POST.get("action") == "revoke")
                 and request.subscription.status == "expired"):
             return HttpResponse("Subscription expired. Read-only access. Ask the owner to renew.",
                                 status=403)

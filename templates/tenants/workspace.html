@@ -28,6 +28,7 @@
         <p>{{ shift.opened }} – {{ shift.closed|default:"In progress" }}</p>
       {% empty %}<p>No shifts yet.</p>{% endfor %}
     {% endif %}
+    {% if not request.session.pin_member %}<a class="d-block mt-3" href="{% url "api_access" request.tenant.slug %}">API access</a>{% endif %}
     <form method="post" action="{% url 'logout' request.tenant.slug %}" class="mt-4">
       {% csrf_token %}<button class="btn btn-outline-secondary">Sign out</button>
     </form>

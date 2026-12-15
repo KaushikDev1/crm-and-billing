@@ -15,7 +15,12 @@ from apps.tenants.views import workspace
 
 from apps.subscriptions.views import subscription
 
+from apps.api.access import access
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 urlpatterns = [
+    path("t/<slug:tenant_slug>/api-access/", access, name="api_access"),
+    path("api/schema/", SpectacularAPIView.as_view(authentication_classes=[]), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", authentication_classes=[]), name="swagger"),
     path("t/<slug:tenant_slug>/subscription/", subscription, name="subscription"),
     path("t/<slug:tenant_slug>/reports/", dashboard, name="reports"),
     path("t/<slug:tenant_slug>/reports/<int:pk>/pdf/", job_pdf, name="report_pdf"),
