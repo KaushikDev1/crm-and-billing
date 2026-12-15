@@ -97,9 +97,9 @@ def sync(request):
         data = json.loads(request.body)
         if not isinstance(data, dict) or not all(isinstance(data.get(k), str)
                                                  for k in ("id", "ticket", "created", "cash")):
-            raise ValueError("Invalid queued sale.")
+            return JsonResponse({"error": "Invalid queued sale."}, status=400)
         bill = reconcile(request, data)
-    except (KeyError, TypeError, RecursionError, signing.BadSignature, OverflowError, UnicodeError):
+    except (json.JSONDecodeError, KeyError, TypeError, RecursionError, signing.BadSignature, OverflowError, UnicodeError):
         return JsonResponse({"error": "Invalid queued sale or device ticket."}, status=400)
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=409)

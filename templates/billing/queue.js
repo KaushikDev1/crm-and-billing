@@ -50,12 +50,16 @@ async function openVault(user, pass) {
     remove:id=>transact(db,"delete",prefix+id)
   };
 }
+// A rejected payment stays paused until the cashier explicitly retries or resolves it.
 const conflicts=new Map();
 async function pendingSales() {
   const rows=[];
   for (const id of await vault.ids()) {
     const sale=await vault.read(id);
-    if (sale) rows.push(sale);
+    if (sale) {
+      if (sale.conflict) conflicts.set(id,sale.conflict);
+      rows.push(sale);
+    }
   }
   return rows.sort((a,b)=>a.created.localeCompare(b.created));
 }
@@ -73,6 +77,16 @@ async function displayQueue() {
       "\nCash ₹"+sale.cash+" · Change "+sale.change;
     box.append(details);
     if (conflicts.has(sale.id)) {
+      const retry=document.createElement("button");
+      retry.textContent="Retry this sale";
+      retry.onclick=async()=>{
+        if (syncing) return;
+        conflicts.delete(sale.id);
+        delete sale.conflict;
+        await vault.save(sale.id,sale,true);
+        syncSales();
+      };
+      box.append(retry);
       const remove=document.createElement("button");
       remove.textContent="Mark manually reconciled";
       remove.onclick=async()=>{
@@ -92,19 +106,23 @@ async function syncSales() {
   try {
     const rows=await displayQueue();
     if (!rows.length || !navigator.onLine) return;
+    if (rows.every(row=>conflicts.has(row.id))) { el("offlineBtn").textContent="Review · "+rows.length; return; }
     const session=await fetch("session/",{cache:"no-store"});
     if (!session.ok) throw Error("Sign in again with the original account, then unlock the queue.");
     const identity=await session.json();
     if (identity.member!==profile.member) throw Error("Sign in with the original cafe account.");
     const receipts=[];
     for (const sale of rows) {
+      if (conflicts.has(sale.id)) continue;
       const response=await fetch("sync/",{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":identity.csrf},
         body:JSON.stringify(sale)});
       if (response.status===403 || response.status===404) throw Error("Check login, subscription and permissions.");
       if (response.status>=500) throw Error("Server unavailable. Retrying automatically.");
       const result=await response.json();
       if (!response.ok) {
-        conflicts.set(sale.id,result.error || "Review required");
+        const reason=result.error || "Review required";
+        conflicts.set(sale.id,reason);
+        await vault.save(sale.id,{...sale,conflict:reason},true);
         continue;
       }
       if (!result.number || !result.url) throw Error("Missing acknowledgement.");
@@ -154,6 +172,7 @@ async function unlock(event) {
     el("offlineInfo").textContent="Offline cash · "+user+" · "+location.pathname.split("/")[2]+
       " · valid until "+new Date(profile.until*1000).toLocaleString()+". Reconnect before closing your shift.";
     statusText("Ready. Keep this tab open for automatic sync.");
+    navigator.storage?.persist?.().catch(()=>{});
     dialog.close();
     syncSales();
     dispatchEvent(new Event("vaultready"));
