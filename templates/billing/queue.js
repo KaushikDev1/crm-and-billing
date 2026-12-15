@@ -203,7 +203,11 @@ function boot() {
     dialog.oncancel=event=>{if (!vault) event.preventDefault();};
     dialog.showModal();
   }
-  addEventListener("online",syncSales);
+  addEventListener("online",()=>{
+    syncSales();
+    // The browser may report connectivity before the first request can reach the server.
+    setTimeout(syncSales,2500);
+  });
   addEventListener("offline",syncSales);
   setInterval(syncSales,30000);
   addEventListener("beforeinstallprompt",event=>{
