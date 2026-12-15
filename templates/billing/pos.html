@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#103e35">
 <title>POS · {{ request.tenant.name }}</title>
 <style>{% include "billing/pos.css" %}</style>
 </head>
 <body>
+{% if shell %}<div id="locked-shell" hidden></div>{% endif %}
 <header>
-  <a href="{% url 'workspace' request.tenant.slug %}">← {{ request.tenant.name }}</a>
+  <a href="{% url 'workspace' slug %}">← {{ request.tenant.name }}</a>
   <span>{{ request.user.username }}</span>
-  <a id="floor" href="{% url 'tables' request.tenant.slug %}">Tables</a>
+  <a id="floor" href="{% url 'tables' slug %}">Tables</a>
+  <button hidden id="installApp">Install</button>
+  <button id="offlineBtn">Offline setup</button>
   <button id="fresh">New · F2</button>
   <button id="holds">Held ({{ holds|length }})</button>
 </header>
@@ -96,7 +101,28 @@
       <button id="pay" class="primary">Confirm payment</button></div>
   </form>
 </dialog>
-{% csrf_token %}
+<dialog id="offlineDialog">
+  <h2>Offline cash billing</h2>
+  <p id="offlineInfo">Prepare on a trusted device. Use a separate passphrase of at least 12 characters. Keep it safe to recover unsynced sales.</p>
+  <form id="unlockForm" autocomplete="off">
+    {% if shell %}<label>Username<input required id="offlineUser"></label>{% endif %}
+    <label>Device passphrase<input type="password" minlength="12" required id="secret" autocomplete="new-password"></label>
+    <button class="primary" id="unlock">{% if shell %}Unlock{% else %}Prepare or unlock{% endif %}</button>
+  </form>
+  <p role="status" id="syncStatus"></p>
+  <div id="queueList"></div>
+  <button hidden id="syncNow">Sync now</button>
+  <button id="offlineClose" data-close>Close</button>
+</dialog>
+{% if not shell %}{% csrf_token %}{% endif %}
+{{ device|json_script:"device" }}
 {{ catalog|json_script:"catalog" }}
-<script>{% include "billing/pos.js" %}</script>
+<script>
+{% include "billing/local_price.js" %}
+{% include "billing/queue.js" %}
+function startPos(items) {
+{% include "billing/pos.js" %}
+}
+boot();
+</script>
 </body></html>

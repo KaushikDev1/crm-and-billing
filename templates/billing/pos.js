@@ -1,8 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const items = JSON.parse($("catalog").textContent);
+
 const catalog = new Map(items.map(item => [item.id, item]));
-const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+const csrf = document.querySelector("[name=csrfmiddlewaretoken]")?.value;
 let lines = [], reference = {}, category = "", version = 0, timer, pending;
 const fields = ["mode", "table", "name", "phone", "kind", "discount"];
 
@@ -31,7 +31,7 @@ function drawMenu() {
       else lines.push(newLine(item));
       drawCart();
     });
-    if (item.photo) {
+    if (item.photo && !shell) {
       const photo = new Image();
       photo.loading = "lazy";
       photo.alt = "";
@@ -130,10 +130,23 @@ function cart() {
     interstate:$("interstate").checked, lines};
 }
 async function send(action, params) {
-  const response = await fetch(location.pathname, {
+  function local() {
+    if (!vault) throw Error("Unlock Offline setup first. A prepared device is required.");
+    if (!["quote","review"].includes(action) || reference.hold_id)
+      throw Error("Held orders need online POS.");
+    return {...localQuote(cart(),catalog,profile), local:true};
+  }
+  if (shell || !navigator.onLine) return local();
+  let response;
+  try {
+    response = await fetch(location.pathname, {
     method:"POST", headers:{"X-CSRFToken":csrf},
     body:new URLSearchParams({action, ...params})
-  });
+    });
+  } catch (error) {
+    if (error instanceof TypeError) return local();
+    throw error;
+  }
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("Order or session unavailable. Refresh and try again.");
   const data = await response.json();
@@ -172,6 +185,10 @@ function update() {
       showTotals(data);
       pending = data;
       $("hold").disabled = $("review").disabled = false;
+      if (data.local) {
+        $("hold").disabled=true;
+        $("notice").textContent="Offline cash · Final invoice after sync.";
+      }
       if (data.approval) $("notice").textContent = "Manager PIN required to hold or review.";
     } catch (error) {
       if (version === current) $("notice").textContent = error.message;
@@ -181,7 +198,7 @@ function update() {
 for (const key of [...fields, "interstate"]) $(key).oninput = update;
 let operation;
 function begin(action) {
-  if (!pending || $("hold").disabled) return;
+  if (!pending || $(action).disabled) return;
   operation = action;
   if (pending.approval) $("approval").showModal();
   else finish();
@@ -256,14 +273,30 @@ document.addEventListener("keydown", event => {
     $(event.key === "F2" ? "fresh" : "review").click();
   }
 });
+function networkChanged() {
+  $("holds").disabled=shell || !navigator.onLine;
+  if (lines.length && !$("summary").open) update();
+}
+addEventListener("vaultready", networkChanged);
+addEventListener("offline", networkChanged);
+addEventListener("online", networkChanged);
+networkChanged();
 drawMenu();
 drawCart();
 
 // Keep the same key on network retries, including a second review of this order.
-const checkoutId = crypto.randomUUID();
+let checkoutId = crypto.randomUUID();
 let review, processing = false;
 function startPayment(data) {
   review = data;
+  $("pay").textContent=data.local ? "Save offline cash sale" : "Confirm payment";
+  $("payment").querySelector("p").textContent=data.local ?
+    "Cash only. No final invoice until the server confirms sync." :
+    "Enter one amount or split across modes. UPI and card verification is simulated.";
+  for (const field of ["upi","card","upi-ref","card-ref"]) {
+    $(field).disabled=!!data.local;
+    ($(field).closest("label") || $(field)).hidden=!!data.local;
+  }
   $("payment").reset();
   $("cash").value = data.total;
   $("payment-error").textContent = "";
@@ -321,6 +354,27 @@ $("payment").onsubmit = async event => {
   processing = true;
   $("payment").inert = true;
   try {
+    if (review.local) {
+      const payments=tender();
+      const draft=cart();
+      const quote=localQuote(draft,catalog,profile);
+      if (payments.length!==1 || payments[0].mode!=="cash" || quote.total!==review.total)
+        throw Error("Review your cash order again.");
+      await queueCash({id:checkoutId,created:new Date().toISOString(),ticket:profile.ticket,
+        cart:draft,quote,cash:payments[0].amount,change:rupees(paise(payments[0].amount)-paise(quote.total)),
+        items:lines.map(row=>row.qty+" × "+label(row))});
+      $("summary").close();
+      processing=false;
+      $("payment").inert=false;
+      checkoutId=crypto.randomUUID();
+      lines=[];
+      reference={};
+      for (const key of ["name","phone","discount","table"]) $(key).value="";
+      $("interstate").checked=false;
+      $("mode").value="dine";
+      drawCart();
+      return;
+    }
     const response = await fetch("pay/", {
       method:"POST", headers:{"X-CSRFToken":csrf},
       body:new URLSearchParams({token:review.token, payments:JSON.stringify(tender())})
@@ -336,12 +390,12 @@ $("payment").onsubmit = async event => {
 };
 
 const route = new URLSearchParams(location.search);
-if (route.has("resume")) {
+if (!shell && route.has("resume")) {
   const saved = Array.from($("saved").querySelectorAll("[data-id]"))
     .find(button => button.dataset.id === route.get("resume"));
   if (saved) saved.click();
   else $("notice").textContent = "Order no longer available. Refresh Tables.";
-} else if (route.has("table")) {
+} else if (!shell && route.has("table")) {
   $("mode").value = "table";
   const option = Array.from($("table").options || [])
     .find(row => row.value === route.get("table") && !row.disabled && row.value);

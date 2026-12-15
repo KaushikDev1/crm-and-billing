@@ -57,3 +57,9 @@ aside a{display:block}header span{display:none}
 #payment{border-top:1px dashed #acc5bb;padding-top:16px}
 #payment-error{color:#9c3829}
 #balance{font-weight:700;font-size:18px}
+[hidden]{display:none!important}
+#offlineDialog{max-height:90dvh;overflow:auto}
+#offlineDialog details{background:#f1f6f4;border-radius:12px;padding:12px;margin-bottom:12px}
+#offlineDialog p{line-height:1.5}
+#syncStatus{color:#105b48}
+#queueList summary{font-weight:600}
