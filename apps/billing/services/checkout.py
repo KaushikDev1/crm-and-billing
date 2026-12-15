@@ -12,6 +12,7 @@ from apps.menu.models import ItemOption, MenuItem
 from apps.tenants.models import AuditEvent, CafeSettings, Membership, Shift, Tenant
 from ..models import Bill, BillSequence, HeldOrder, Payment
 from .cart import approval_needed, calculate_cart
+from .tables import advance, assignment
 from .payments import MockRazorpay, allocate
 
 SALT = "billing.review.v1"
@@ -28,7 +29,8 @@ def authorize_review(request, cart, quote, held, approver, *, checkout_id=None):
             key = UUID(request.POST["checkout_id"]) if request.POST.get("checkout_id") else uuid4()
     except ValueError as exc:
         raise ValueError("Invalid checkout identifier.") from exc
-    payload = dict(key=str(key), user=request.user.pk, tenant=request.tenant.pk, cart=cart,
+    payload = dict(table_state=assignment(cart, held.pk if held else None),
+                   key=str(key), user=request.user.pk, tenant=request.tenant.pk, cart=cart,
                    quote=digest(asdict(quote)), approver=approver,
                    hold=[held.pk, held.revision] if held else None)
     return signing.dumps(payload, salt=SALT, compress=True)
@@ -70,6 +72,10 @@ def checkout(request, token, payments, gateway=None):
             raise ValueError("This order has already been paid with different details.")
         return existing
 
+    state = assignment(review["cart"], review["hold"][0] if review["hold"] else None)
+    if state != review.get("table_state"):
+        raise ValueError("Table changed. Reload the floor plan before paying.")
+    advance(state)
     if review["hold"]:
         pk, revision = review["hold"]
         deleted, _ = HeldOrder.objects.filter(pk=pk, revision=revision, user=request.user).delete()

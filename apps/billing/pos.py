@@ -17,7 +17,8 @@ from apps.accounts.models import LoginWindow
 from apps.accounts.throttle import reserve, window_key
 from apps.menu.models import MenuItem
 from apps.tenants.models import AuditEvent, Membership
-from .models import HeldOrder
+from .models import DiningTable, HeldOrder
+from .services.tables import advance, assignment, lock_cafe
 from .services.checkout import authorize_review
 from .services.cart import approval_needed, calculate_cart
 
@@ -82,6 +83,7 @@ def pos(request):
     holds = HeldOrder.objects.filter(user=request.user)
     if request.method == "GET":
         return render(request, "billing/pos.html", {
+            "tables": DiningTable.objects.all(),
             "catalog": catalog(), "holds": holds, "limit": settings.POS_DISCOUNT_LIMIT,
         })
 
@@ -128,13 +130,23 @@ def pos(request):
             return error(str(exc))
     with transaction.atomic():
         if action == "hold":
+            lock_cafe()
+            try:
+                state = assignment(cart, held.pk if held else None)
+            except ValueError as exc:
+                return error(str(exc), 409)
+            table_id = state[0] if state else None
             if held:
                 changed = holds.filter(pk=pk, revision=revision).update(
-                    cart=cart, revision=revision + 1, updated=timezone.now())
+                    table_id=table_id, cart=cart, revision=revision + 1, updated=timezone.now())
                 if not changed:
                     return error("Hold changed. Reload before continuing.", 409)
             else:
-                held = HeldOrder.objects.create(user=request.user, cart=cart)
+                held = HeldOrder.objects.create(user=request.user, cart=cart, table_id=table_id)
+            advance(state)
+            if state:
+                AuditEvent.objects.create(action="table.hold", actor_id=request.user.pk,
+                                          subject_id=table_id, detail=cart["table"])
             result["hold_id"] = held.pk
         if quote.discount:
             AuditEvent.objects.create(action="discount." + action, detail=f"INR {quote.discount:.2f}", actor_id=request.user.pk,
